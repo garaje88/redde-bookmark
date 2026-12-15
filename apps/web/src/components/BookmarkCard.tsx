@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { Bookmark } from '../types';
+import { safeHref } from '../utils/url';
 
 interface BookmarkCardProps {
   bookmark: Bookmark;
@@ -47,7 +48,7 @@ export default function BookmarkCard({ bookmark, onDelete, onPin, onEdit }: Book
   return (
     <article className="group relative bg-zinc-900/50 rounded-lg overflow-hidden border border-zinc-800/50 hover:border-zinc-700/50 transition-all duration-200">
       {/* Screenshot/Preview */}
-      <a href={url} target="_blank" rel="noopener noreferrer" className="block relative">
+      <a href={safeHref(url)} target="_blank" rel="noopener noreferrer" className="block relative">
         <div className="relative aspect-video overflow-hidden bg-zinc-950">
           <img
             src={getScreenshot()}

@@ -8,6 +8,7 @@ import {
 } from 'firebase/firestore';
 import type { Bookmark, Collection } from '../types';
 import BookmarkCard from '../components/BookmarkCard';
+import { isSafeHttpUrl, safeHref } from '../utils/url';
 import Sidebar from '../components/Sidebar';
 import AddLinkModal from '../components/AddLinkModal';
 import CollectionModal from '../components/CollectionModal';
@@ -629,6 +630,16 @@ export default function BookmarkApp() {
 
   const handleClearCollectionPath = () => setCollectionPath([]);
 
+  function assertSafeBookmarkUrl(url: string) {
+    if (isSafeHttpUrl(url)) return;
+    showStatusModal({
+      title: 'URL no permitida',
+      message: 'Solo se pueden guardar enlaces que empiecen por http:// o https://.',
+      variant: 'error'
+    });
+    throw new Error('URL de marcador no permitida');
+  }
+
   async function handleCreateBookmark(data: {
     url: string;
     name: string;
@@ -637,6 +648,7 @@ export default function BookmarkApp() {
     tags: string[];
   }) {
     if (!user) return;
+    assertSafeBookmarkUrl(data.url);
 
     const urlObj = new URL(data.url);
     const screenshotUrl = `https://image.thum.io/get/width/800/crop/600/${encodeURIComponent(data.url)}`;
@@ -724,9 +736,10 @@ export default function BookmarkApp() {
     tags: string[];
   }) {
     if (!user || !editingBookmark) return;
+    assertSafeBookmarkUrl(data.url);
 
     const urlObj = new URL(data.url);
-    const screenshotUrl = `https://image.thum.io/get/width/800/crop/600/${data.url}`;
+    const screenshotUrl = `https://image.thum.io/get/width/800/crop/600/${encodeURIComponent(data.url)}`;
 
     await updateDoc(doc(db, `users/${user.uid}/bookmarks`, editingBookmark.id), {
       url: data.url,
@@ -837,6 +850,10 @@ export default function BookmarkApp() {
             stats.collections += 1;
             await persistNodes(nodeItem.children, collectionRef.id);
           } else {
+            if (!isSafeHttpUrl(nodeItem.url)) {
+              console.warn('Marcador omitido por esquema no permitido', nodeItem.url);
+              continue;
+            }
             try {
               const urlObj = new URL(nodeItem.url);
               const screenshotUrl = `https://image.thum.io/get/width/800/crop/600/${encodeURIComponent(nodeItem.url)}`;
@@ -1460,8 +1477,9 @@ export default function BookmarkApp() {
                               key={bookmark.id}
                               type="button"
                               onClick={() => {
-                                if (typeof window !== 'undefined') {
-                                  window.open(bookmark.url, '_blank', 'noopener,noreferrer');
+                                const href = safeHref(bookmark.url);
+                                if (typeof window !== 'undefined' && href) {
+                                  window.open(href, '_blank', 'noopener,noreferrer');
                                 }
                               }}
                               className="w-full flex items-center gap-3 px-3 py-2 rounded-2xl border border-transparent bg-zinc-900/60 hover:border-purple-500/40 hover:bg-zinc-900 transition-all text-left"

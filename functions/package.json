@@ -1,21 +1,23 @@
 {
   "name": "redde-functions",
   "private": true,
+  "type": "module",
+  "main": "lib/index.js",
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "deploy": "firebase deploy --only functions",
     "lint": "echo \"(add linter)\""
   },
   "engines": {
-    "node": "20"
+    "node": "24"
   },
   "dependencies": {
-    "cheerio": "^1.0.0",
-    "firebase-admin": "^12.5.0",
-    "firebase-functions": "^4.8.0",
-    "node-fetch": "^3.3.2"
+    "cheerio": "^1.2.0",
+    "firebase-admin": "^14.6.0",
+    "firebase-functions": "^7.4.0"
   },
   "devDependencies": {
-    "typescript": "^5.5.4"
+    "@types/node": "^24.19.5",
+    "typescript": "^5.9.3"
   }
 }
