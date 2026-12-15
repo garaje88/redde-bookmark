@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { Bookmark, Collection } from '../types';
+import { safeHref } from '../utils/url';
 
 interface BookmarkCardProps {
   bookmark: Bookmark;
@@ -72,7 +73,7 @@ export default function BookmarkCard({ bookmark, collection, onDelete, onPin, on
     <article className="group flex flex-col bg-surface rounded-[14px] overflow-hidden border border-line hover:border-line-strong transition-colors">
       {/* Miniatura */}
       <a
-        href={url}
+        href={safeHref(url)}
         target="_blank"
         rel="noopener noreferrer"
         className="relative block aspect-video overflow-hidden"
@@ -112,7 +113,7 @@ export default function BookmarkCard({ bookmark, collection, onDelete, onPin, on
 
       {/* Contenido */}
       <div className="px-4 pt-3.5 pb-1.5 flex flex-col gap-2">
-        <a href={url} target="_blank" rel="noopener noreferrer" className="flex items-start gap-2">
+        <a href={safeHref(url)} target="_blank" rel="noopener noreferrer" className="flex items-start gap-2">
           {faviconUrl && (
             <img
               src={faviconUrl}

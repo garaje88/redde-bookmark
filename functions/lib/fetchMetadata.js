@@ -1,104 +1,95 @@
 import * as https from 'firebase-functions/v2/https';
 import * as firestore from 'firebase-functions/v2/firestore';
-import fetch from 'node-fetch';
 import * as cheerio from 'cheerio';
-import * as admin from 'firebase-admin';
+import { initializeApp, getApps } from 'firebase-admin/app';
+import { FieldValue } from 'firebase-admin/firestore';
+import { safeFetch, isSafeHttpUrl, UnsafeUrlError } from './safeFetch.js';
 // Inicializar Firebase Admin si no está inicializado
-if (!admin.apps.length) {
-    admin.initializeApp();
+if (!getApps().length) {
+    initializeApp();
+}
+const MAX_URL_LENGTH = 2048;
+const googleFavicon = (url) => `https://www.google.com/s2/favicons?domain=${new URL(url).hostname}&sz=32`;
+const screenshotFor = (url) => `https://image.thum.io/get/width/800/crop/600/${encodeURIComponent(url)}`;
+// Resuelve una URL relativa de la página y solo la acepta si es http(s)
+function resolveHttpUrl(value, base) {
+    if (!value)
+        return '';
+    try {
+        const resolved = new URL(value, base);
+        return resolved.protocol === 'http:' || resolved.protocol === 'https:' ? resolved.toString() : '';
+    }
+    catch {
+        return '';
+    }
+}
+function extractMetadata(html, pageUrl) {
+    const $ = cheerio.load(html);
+    const favicon = $('link[rel="icon"]').attr('href') || $('link[rel="shortcut icon"]').attr('href') || '/favicon.ico';
+    return {
+        title: ($('meta[property="og:title"]').attr('content') || $('title').text() || '').trim(),
+        description: ($('meta[name="description"]').attr('content') || $('meta[property="og:description"]').attr('content') || '').trim(),
+        ogImage: resolveHttpUrl($('meta[property="og:image"]').attr('content'), pageUrl),
+        faviconUrl: resolveHttpUrl(favicon, pageUrl) || googleFavicon(pageUrl)
+    };
 }
 /**
- * Función callable para obtener metadata de una URL
+ * Función callable para obtener metadata de una URL (solo usuarios autenticados)
  */
-export const fetchMetadata = https.onCall(async (req) => {
+export const fetchMetadata = https.onCall({ timeoutSeconds: 30, memory: '256MiB', maxInstances: 10 }, async (req) => {
+    if (!req.auth)
+        throw new https.HttpsError('unauthenticated', 'Debes iniciar sesión');
     const url = req.data?.url;
-    if (!url)
-        throw new https.HttpsError('invalid-argument', 'url requerida');
+    if (typeof url !== 'string' || url.length > MAX_URL_LENGTH || !isSafeHttpUrl(url)) {
+        throw new https.HttpsError('invalid-argument', 'URL no permitida');
+    }
     try {
-        const res = await fetch(url, {
-            redirect: 'follow',
-            headers: {
-                'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
-            }
-        });
-        const html = await res.text();
-        const $ = cheerio.load(html);
-        // Extraer metadata
-        const title = $('meta[property="og:title"]').attr('content') || $('title').text() || url;
-        const description = $('meta[name="description"]').attr('content') || $('meta[property="og:description"]').attr('content') || '';
-        const ogImage = $('meta[property="og:image"]').attr('content') || '';
-        const favicon = $('link[rel="icon"]').attr('href') || $('link[rel="shortcut icon"]').attr('href') || '/favicon.ico';
-        let absoluteFavicon = '';
-        try {
-            absoluteFavicon = new URL(favicon, url).toString();
-        }
-        catch {
-            const urlObj = new URL(url);
-            absoluteFavicon = `https://www.google.com/s2/favicons?domain=${urlObj.hostname}&sz=32`;
-        }
-        // Generar screenshot usando servicio público (alternativa a Puppeteer)
-        const urlObj = new URL(url);
-        const screenshotUrl = `https://image.thum.io/get/width/800/crop/600/${encodeURIComponent(url)}`;
+        const { body, finalUrl } = await safeFetch(url);
+        const meta = extractMetadata(body, finalUrl);
         return {
-            title: title.trim(),
-            description: description.trim(),
-            faviconUrl: absoluteFavicon,
-            screenshotUrl: screenshotUrl,
-            ogImage: ogImage
+            title: meta.title || url,
+            description: meta.description,
+            faviconUrl: meta.faviconUrl,
+            screenshotUrl: screenshotFor(url),
+            ogImage: meta.ogImage
         };
     }
     catch (error) {
+        if (error instanceof UnsafeUrlError) {
+            throw new https.HttpsError('invalid-argument', 'URL no permitida');
+        }
+        // El detalle se queda en los logs; al cliente solo un mensaje genérico
         console.error('Error fetching metadata:', error);
-        throw new https.HttpsError('internal', `Error al obtener metadata: ${error.message}`);
+        throw new https.HttpsError('internal', 'No se pudo obtener la metadata');
     }
 });
 /**
  * Trigger que enriquece automáticamente los bookmarks cuando se crean
  */
-export const enrichBookmark = firestore.onDocumentCreated('users/{uid}/bookmarks/{bookmarkId}', async (event) => {
+export const enrichBookmark = firestore.onDocumentCreated({ document: 'users/{uid}/bookmarks/{bookmarkId}', timeoutSeconds: 30, memory: '256MiB', maxInstances: 10 }, async (event) => {
     const snapshot = event.data;
     if (!snapshot)
         return;
     const data = snapshot.data();
     const { url, title, description, faviconUrl, screenshotUrl } = data;
+    // Nunca hacer fetch de destinos no públicos o esquemas distintos de http(s)
+    if (typeof url !== 'string' || url.length > MAX_URL_LENGTH || !isSafeHttpUrl(url)) {
+        console.warn(`Bookmark ${snapshot.id} omitido: URL no permitida`);
+        return;
+    }
     // Si ya tiene metadata completa, no hacer nada
     if (title && title !== url && description && faviconUrl && screenshotUrl) {
         return;
     }
     try {
-        // Obtener metadata
-        const res = await fetch(url, {
-            redirect: 'follow',
-            headers: {
-                'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
-            },
-            timeout: 10000
-        });
-        const html = await res.text();
-        const $ = cheerio.load(html);
-        // Extraer metadata
-        const metaTitle = $('meta[property="og:title"]').attr('content') || $('title').text() || title;
-        const metaDescription = $('meta[name="description"]').attr('content') || $('meta[property="og:description"]').attr('content') || '';
-        const favicon = $('link[rel="icon"]').attr('href') || $('link[rel="shortcut icon"]').attr('href') || '/favicon.ico';
-        let absoluteFavicon = faviconUrl;
-        if (!faviconUrl) {
-            try {
-                absoluteFavicon = new URL(favicon, url).toString();
-            }
-            catch {
-                const urlObj = new URL(url);
-                absoluteFavicon = `https://www.google.com/s2/favicons?domain=${urlObj.hostname}&sz=32`;
-            }
-        }
-        // Generar screenshot URL
-        const newScreenshotUrl = screenshotUrl || `https://image.thum.io/get/width/800/crop/600/${encodeURIComponent(url)}`;
-        // Actualizar el bookmark
+        const { body, finalUrl } = await safeFetch(url);
+        const meta = extractMetadata(body, finalUrl);
         await snapshot.ref.update({
-            title: metaTitle.trim() || title,
-            description: metaDescription.trim(),
-            faviconUrl: absoluteFavicon,
-            screenshotUrl: newScreenshotUrl,
-            updatedAt: admin.firestore.FieldValue.serverTimestamp()
+            title: meta.title || title || url,
+            description: meta.description,
+            faviconUrl: faviconUrl || meta.faviconUrl,
+            screenshotUrl: screenshotUrl || screenshotFor(url),
+            updatedAt: FieldValue.serverTimestamp()
         });
         console.log(`Bookmark enriched: ${snapshot.id}`);
     }

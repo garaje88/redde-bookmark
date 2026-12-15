@@ -5,6 +5,13 @@ dist
 .build
 # Env
 .env
+.env.*
+!.env.example
+
+# Credenciales
+*.pem
+*.key
+*service-account*.json
 
 # Logs
 npm-debug.log*
