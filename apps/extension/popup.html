@@ -1,8 +1,43 @@
 <!doctype html>
-<html>
-  <body style="min-width:260px; padding:12px; font-family:system-ui;">
-    <h3 style="margin:0 0 12px">Redde Bookmark</h3>
-    <button id="save">Guardar esta pestaña</button>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      /* Tokens "Slate & Signal" (tema oscuro) */
+      :root {
+        --bg: #0E1419; --surface: #151D24; --border: #26323C;
+        --text: #E8EDF1; --muted: #93A3B0; --accent: #3AA8F2; --on-accent: #04111C;
+      }
+      body {
+        width: 340px; margin: 0; padding: 20px; box-sizing: border-box;
+        background: var(--bg); color: var(--text);
+        font: 14px/1.5 Inter, system-ui, sans-serif;
+        display: flex; flex-direction: column; gap: 16px;
+      }
+      header { display: flex; align-items: center; gap: 10px; }
+      h1 { margin: 0; font-size: 17px; font-weight: 600; }
+      .page {
+        display: flex; flex-direction: column; gap: 2px; padding: 10px 12px;
+        border: 1px solid var(--border); border-radius: 12px; background: var(--surface);
+      }
+      .page-title { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .page-domain { font: 12px ui-monospace, "JetBrains Mono", monospace; color: var(--muted); }
+      button {
+        min-height: 44px; border: 0; border-radius: 10px; cursor: pointer;
+        background: var(--accent); color: var(--on-accent); font: inherit; font-weight: 600;
+      }
+      button:focus-visible { outline: 2px solid #1E9BEF; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>Guardar en Redde</h1>
+    </header>
+    <div class="page">
+      <span class="page-title" id="page-title">Pestaña actual</span>
+      <span class="page-domain" id="page-domain"></span>
+    </div>
+    <button id="save">Guardar enlace</button>
     <script src="popup.js"></script>
   </body>
 </html>

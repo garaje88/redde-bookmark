@@ -17,7 +17,24 @@ const { title = 'Redde Bookmark', description = 'Guarda y organiza tus enlaces f
     <link rel="manifest" href="/manifest.json" />
 
     {/* Theme Color */}
-    <meta name="theme-color" content="#0a0a0a" />
+    <meta name="theme-color" content="#F4F6F8" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0E1419" media="(prefers-color-scheme: dark)" />
+
+    {/* Tema: aplica claro/oscuro antes de pintar para evitar parpadeo */}
+    <script is:inline>
+      (function () {
+        try {
+          var stored = localStorage.getItem('redde-theme');
+          var dark = stored ? stored === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches;
+          document.documentElement.classList.toggle('dark', dark);
+        } catch (e) {}
+      })();
+    </script>
+
+    {/* Fuentes */}
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@500;600&display=swap" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="Redde" />
@@ -36,7 +53,7 @@ const { title = 'Redde Bookmark', description = 'Guarda y organiza tus enlaces f
 
     <title>{title}</title>
   </head>
-  <body class="min-h-screen w-full bg-white text-slate-900 dark:bg-slate-950 dark:text-slate-100 overflow-x-hidden">
+  <body class="min-h-screen w-full bg-canvas text-ink overflow-x-hidden">
     <style is:global>
       @import "/src/styles/global.css";
     </style>

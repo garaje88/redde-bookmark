@@ -98,16 +98,16 @@ export default function EditLinkModal({
       {/* Modal */}
       <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
         <div
-          className="bg-[#18181b] rounded-lg border border-zinc-800 w-full max-w-2xl shadow-2xl max-h-[90vh] overflow-y-auto"
+          className="bg-surface rounded-lg border border-line w-full max-w-2xl shadow-2xl max-h-[90vh] overflow-y-auto"
           onClick={(e) => e.stopPropagation()}
           style={{ animation: 'slideUp 0.3s ease-out' }}
         >
           {/* Header */}
-          <div className="flex items-center justify-between p-5 border-b border-zinc-800 sticky top-0 bg-[#18181b] z-10">
-            <h2 className="text-lg font-semibold text-white">Edit Link</h2>
+          <div className="flex items-center justify-between p-5 border-b border-line sticky top-0 bg-surface z-10">
+            <h2 className="text-lg font-semibold text-ink">Edit Link</h2>
             <button
               onClick={onClose}
-              className="p-1 text-zinc-500 hover:text-zinc-300 transition-colors rounded hover:bg-zinc-800"
+              className="p-1 text-muted hover:text-ink-2 transition-colors rounded hover:bg-raised"
             >
               <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
@@ -119,7 +119,7 @@ export default function EditLinkModal({
           <form onSubmit={handleSubmit} className="p-5 space-y-4">
             {/* URL */}
             <div>
-              <label className="block text-sm font-medium text-zinc-400 mb-1.5">
+              <label className="block text-sm font-medium text-muted mb-1.5">
                 URL *
               </label>
               <input
@@ -127,7 +127,7 @@ export default function EditLinkModal({
                 value={url}
                 onChange={(e) => setUrl(e.target.value)}
                 placeholder="https://example.com"
-                className="w-full px-3 py-2 bg-[#0d0d0f] border border-zinc-800 rounded-md text-white placeholder-zinc-600 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-colors"
+                className="w-full px-3 py-2 bg-surface border border-line rounded-md text-ink placeholder-muted focus:outline-none focus:border-signal focus:ring-1 focus:ring-signal transition-colors"
                 required
                 autoFocus
               />
@@ -135,7 +135,7 @@ export default function EditLinkModal({
 
             {/* Name */}
             <div>
-              <label className="block text-sm font-medium text-zinc-400 mb-1.5">
+              <label className="block text-sm font-medium text-muted mb-1.5">
                 Name
               </label>
               <input
@@ -143,19 +143,19 @@ export default function EditLinkModal({
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="Bookmark name"
-                className="w-full px-3 py-2 bg-[#0d0d0f] border border-zinc-800 rounded-md text-white placeholder-zinc-600 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-colors"
+                className="w-full px-3 py-2 bg-surface border border-line rounded-md text-ink placeholder-muted focus:outline-none focus:border-signal focus:ring-1 focus:ring-signal transition-colors"
               />
             </div>
 
             {/* Collection */}
             <div>
-              <label className="block text-sm font-medium text-zinc-400 mb-1.5">
+              <label className="block text-sm font-medium text-muted mb-1.5">
                 Collection
               </label>
               <select
                 value={collectionId}
                 onChange={(e) => setCollectionId(e.target.value)}
-                className="w-full px-3 py-2 bg-[#0d0d0f] border border-zinc-800 rounded-md text-white focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-colors"
+                className="w-full px-3 py-2 bg-surface border border-line rounded-md text-ink focus:outline-none focus:border-signal focus:ring-1 focus:ring-signal transition-colors"
               >
                 <option value="inbox">Inbox</option>
                 {collections.map((col) => (
@@ -168,7 +168,7 @@ export default function EditLinkModal({
 
             {/* Tags */}
             <div>
-              <label className="block text-sm font-medium text-zinc-400 mb-1.5">
+              <label className="block text-sm font-medium text-muted mb-1.5">
                 Tags
               </label>
 
@@ -178,13 +178,13 @@ export default function EditLinkModal({
                   {selectedTags.map((tag) => (
                     <span
                       key={tag}
-                      className="inline-flex items-center gap-1 px-2 py-1 bg-blue-600/20 text-blue-400 text-sm rounded-md border border-blue-600/30"
+                      className="inline-flex items-center gap-1 px-2 py-1 bg-accent/20 text-accent-ink text-sm rounded-md border border-accent/30"
                     >
                       #{tag}
                       <button
                         type="button"
                         onClick={() => removeTag(tag)}
-                        className="hover:text-blue-300"
+                        className="hover:text-accent-ink"
                       >
                         <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
@@ -213,18 +213,18 @@ export default function EditLinkModal({
                     }
                   }}
                   placeholder="Add tags..."
-                  className="w-full px-3 py-2 bg-[#0d0d0f] border border-zinc-800 rounded-md text-white placeholder-zinc-600 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-colors"
+                  className="w-full px-3 py-2 bg-surface border border-line rounded-md text-ink placeholder-muted focus:outline-none focus:border-signal focus:ring-1 focus:ring-signal transition-colors"
                 />
 
                 {/* Tag Dropdown */}
                 {showTagDropdown && filteredTags.length > 0 && (
-                  <div className="absolute top-full left-0 right-0 mt-1 bg-zinc-900 border border-zinc-800 rounded-md shadow-lg max-h-40 overflow-y-auto z-20">
+                  <div className="absolute top-full left-0 right-0 mt-1 bg-surface border border-line rounded-md shadow-lg max-h-40 overflow-y-auto z-20">
                     {filteredTags.map((tag) => (
                       <button
                         key={tag}
                         type="button"
                         onClick={() => addTag(tag)}
-                        className="w-full px-3 py-2 text-left text-sm text-zinc-300 hover:bg-zinc-800 transition-colors"
+                        className="w-full px-3 py-2 text-left text-sm text-ink-2 hover:bg-raised transition-colors"
                       >
                         #{tag}
                       </button>
@@ -236,7 +236,7 @@ export default function EditLinkModal({
 
             {/* Description */}
             <div>
-              <label className="block text-sm font-medium text-zinc-400 mb-1.5">
+              <label className="block text-sm font-medium text-muted mb-1.5">
                 Description
               </label>
               <textarea
@@ -244,7 +244,7 @@ export default function EditLinkModal({
                 onChange={(e) => setDescription(e.target.value)}
                 placeholder="Optional description..."
                 rows={3}
-                className="w-full px-3 py-2 bg-[#0d0d0f] border border-zinc-800 rounded-md text-white placeholder-zinc-600 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 resize-none transition-colors"
+                className="w-full px-3 py-2 bg-surface border border-line rounded-md text-ink placeholder-muted focus:outline-none focus:border-signal focus:ring-1 focus:ring-signal resize-none transition-colors"
               />
             </div>
 
@@ -254,14 +254,14 @@ export default function EditLinkModal({
                 type="button"
                 onClick={onClose}
                 disabled={isSubmitting}
-                className="flex-1 px-4 py-2.5 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 font-medium rounded-md transition-colors disabled:opacity-50"
+                className="flex-1 px-4 py-2.5 bg-raised hover:bg-line text-ink-2 font-medium rounded-md transition-colors disabled:opacity-50"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={!url.trim() || isSubmitting}
-                className="flex-1 px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-medium rounded-md transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                className="flex-1 px-4 py-2.5 bg-accent hover:bg-accent-hover text-on-accent font-medium rounded-md transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {isSubmitting ? 'Saving...' : 'Save Changes'}
               </button>

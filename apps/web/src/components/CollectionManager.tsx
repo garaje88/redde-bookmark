@@ -26,7 +26,7 @@ export default function CollectionManager({
   const [editingId, setEditingId] = useState<string | null>(null);
   const [creatingParentId, setCreatingParentId] = useState<string | undefined>(undefined);
   const [showCreateForm, setShowCreateForm] = useState(false);
-  const [formData, setFormData] = useState({ name: '', description: '', color: '#6366f1' });
+  const [formData, setFormData] = useState({ name: '', description: '', color: '#1E9BEF' });
 
   // Construir árbol jerárquico
   const collectionTree = useMemo(() => {
@@ -60,7 +60,7 @@ export default function CollectionManager({
       });
     }
 
-    setFormData({ name: '', description: '', color: '#6366f1' });
+    setFormData({ name: '', description: '', color: '#1E9BEF' });
     setShowCreateForm(false);
     setCreatingParentId(undefined);
   };
@@ -70,7 +70,7 @@ export default function CollectionManager({
     setFormData({
       name: collection.name,
       description: collection.description || '',
-      color: collection.color || '#6366f1'
+      color: collection.color || '#1E9BEF'
     });
     setCreatingParentId(collection.parentId);
     setShowCreateForm(true);
@@ -93,20 +93,20 @@ export default function CollectionManager({
     return nodes.map(node => (
       <div key={node.id} className="mb-1">
         <div
-          className={`flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-zinc-800/50 transition-colors group`}
+          className={`flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-raised/50 transition-colors group`}
           style={{ paddingLeft: `${node.level * 24 + 12}px` }}
         >
           <div
             className="w-3 h-3 rounded-full flex-shrink-0"
-            style={{ backgroundColor: node.color || '#6366f1' }}
+            style={{ backgroundColor: node.color || '#1E9BEF' }}
           />
-          <svg className="w-4 h-4 text-zinc-500 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <svg className="w-4 h-4 text-muted flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" />
           </svg>
           <div className="flex-1 min-w-0">
-            <div className="font-medium text-zinc-100 truncate">{node.name}</div>
+            <div className="font-medium text-ink truncate">{node.name}</div>
             {node.description && (
-              <div className="text-xs text-zinc-500 truncate">{node.description}</div>
+              <div className="text-xs text-muted truncate">{node.description}</div>
             )}
           </div>
           <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
@@ -115,9 +115,9 @@ export default function CollectionManager({
                 setCreatingParentId(node.id);
                 setShowCreateForm(true);
                 setEditingId(null);
-                setFormData({ name: '', description: '', color: '#6366f1' });
+                setFormData({ name: '', description: '', color: '#1E9BEF' });
               }}
-              className="p-1.5 hover:bg-zinc-700 rounded text-zinc-400 hover:text-blue-400"
+              className="p-1.5 hover:bg-line rounded text-muted hover:text-accent-ink"
               title="Agregar subcolección"
             >
               <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -126,7 +126,7 @@ export default function CollectionManager({
             </button>
             <button
               onClick={() => handleEdit(node)}
-              className="p-1.5 hover:bg-zinc-700 rounded text-zinc-400 hover:text-yellow-400"
+              className="p-1.5 hover:bg-line rounded text-muted hover:text-warn"
               title="Editar"
             >
               <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -135,7 +135,7 @@ export default function CollectionManager({
             </button>
             <button
               onClick={() => handleDelete(node.id)}
-              className="p-1.5 hover:bg-zinc-700 rounded text-zinc-400 hover:text-red-400"
+              className="p-1.5 hover:bg-line rounded text-muted hover:text-danger"
               title="Eliminar"
             >
               <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -155,18 +155,18 @@ export default function CollectionManager({
 
   return (
     <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-      <div className="bg-zinc-900 rounded-xl shadow-2xl w-full max-w-4xl max-h-[90vh] flex flex-col border border-zinc-800">
+      <div className="bg-surface rounded-xl shadow-2xl w-full max-w-4xl max-h-[90vh] flex flex-col border border-line">
         {/* Header */}
-        <div className="flex items-center justify-between p-6 border-b border-zinc-800">
+        <div className="flex items-center justify-between p-6 border-b border-line">
           <div>
-            <h2 className="text-xl font-bold text-zinc-100">Gestión de Colecciones</h2>
-            <p className="text-sm text-zinc-400 mt-1">Organiza tus colecciones y subcolecciones</p>
+            <h2 className="text-xl font-bold text-ink">Gestión de Colecciones</h2>
+            <p className="text-sm text-muted mt-1">Organiza tus colecciones y subcolecciones</p>
           </div>
           <button
             onClick={onClose}
-            className="p-2 hover:bg-zinc-800 rounded-lg transition-colors"
+            className="p-2 hover:bg-raised rounded-lg transition-colors"
           >
-            <svg className="w-5 h-5 text-zinc-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <svg className="w-5 h-5 text-muted" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
             </svg>
           </button>
@@ -181,9 +181,9 @@ export default function CollectionManager({
                 setShowCreateForm(true);
                 setCreatingParentId(undefined);
                 setEditingId(null);
-                setFormData({ name: '', description: '', color: '#6366f1' });
+                setFormData({ name: '', description: '', color: '#1E9BEF' });
               }}
-              className="w-full mb-4 px-4 py-3 bg-blue-600 hover:bg-blue-700 text-white font-medium rounded-lg transition-colors flex items-center justify-center gap-2"
+              className="w-full mb-4 px-4 py-3 bg-accent hover:bg-accent-hover text-on-accent font-medium rounded-lg transition-colors flex items-center justify-center gap-2"
             >
               <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
@@ -194,9 +194,9 @@ export default function CollectionManager({
 
           {/* Formulario de creación/edición */}
           {showCreateForm && (
-            <form onSubmit={handleSubmit} className="mb-6 p-4 bg-zinc-800/50 rounded-lg border border-zinc-700">
+            <form onSubmit={handleSubmit} className="mb-6 p-4 bg-raised/50 rounded-lg border border-line-strong">
               <div className="flex items-center justify-between mb-4">
-                <h3 className="font-medium text-zinc-100">
+                <h3 className="font-medium text-ink">
                   {editingId ? 'Editar Colección' : parentCollection ? `Nueva Subcolección en "${parentCollection.name}"` : 'Nueva Colección'}
                 </h3>
                 <button
@@ -205,9 +205,9 @@ export default function CollectionManager({
                     setShowCreateForm(false);
                     setEditingId(null);
                     setCreatingParentId(undefined);
-                    setFormData({ name: '', description: '', color: '#6366f1' });
+                    setFormData({ name: '', description: '', color: '#1E9BEF' });
                   }}
-                  className="text-zinc-400 hover:text-zinc-200"
+                  className="text-muted hover:text-ink"
                 >
                   <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
@@ -217,30 +217,30 @@ export default function CollectionManager({
 
               <div className="space-y-4">
                 <div>
-                  <label className="block text-sm font-medium text-zinc-300 mb-2">Nombre *</label>
+                  <label className="block text-sm font-medium text-ink-2 mb-2">Nombre *</label>
                   <input
                     type="text"
                     value={formData.name}
                     onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                    className="w-full px-3 py-2 bg-zinc-900 border border-zinc-700 rounded-lg text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-blue-500"
+                    className="w-full px-3 py-2 bg-surface border border-line-strong rounded-lg text-ink placeholder-muted focus:outline-none focus:border-signal"
                     placeholder="Nombre de la colección"
                     required
                   />
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium text-zinc-300 mb-2">Descripción</label>
+                  <label className="block text-sm font-medium text-ink-2 mb-2">Descripción</label>
                   <textarea
                     value={formData.description}
                     onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                    className="w-full px-3 py-2 bg-zinc-900 border border-zinc-700 rounded-lg text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-blue-500 resize-none"
+                    className="w-full px-3 py-2 bg-surface border border-line-strong rounded-lg text-ink placeholder-muted focus:outline-none focus:border-signal resize-none"
                     rows={2}
                     placeholder="Descripción opcional"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium text-zinc-300 mb-2">Color</label>
+                  <label className="block text-sm font-medium text-ink-2 mb-2">Color</label>
                   <div className="flex gap-2">
                     <input
                       type="color"
@@ -252,8 +252,8 @@ export default function CollectionManager({
                       type="text"
                       value={formData.color}
                       onChange={(e) => setFormData({ ...formData, color: e.target.value })}
-                      className="flex-1 px-3 py-2 bg-zinc-900 border border-zinc-700 rounded-lg text-zinc-100 focus:outline-none focus:border-blue-500"
-                      placeholder="#6366f1"
+                      className="flex-1 px-3 py-2 bg-surface border border-line-strong rounded-lg text-ink focus:outline-none focus:border-signal"
+                      placeholder="#1E9BEF"
                     />
                   </div>
                 </div>
@@ -262,7 +262,7 @@ export default function CollectionManager({
               <div className="flex gap-2 mt-4">
                 <button
                   type="submit"
-                  className="flex-1 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-medium rounded-lg transition-colors"
+                  className="flex-1 px-4 py-2 bg-accent hover:bg-accent-hover text-on-accent font-medium rounded-lg transition-colors"
                 >
                   {editingId ? 'Guardar Cambios' : 'Crear Colección'}
                 </button>
@@ -272,9 +272,9 @@ export default function CollectionManager({
                     setShowCreateForm(false);
                     setEditingId(null);
                     setCreatingParentId(undefined);
-                    setFormData({ name: '', description: '', color: '#6366f1' });
+                    setFormData({ name: '', description: '', color: '#1E9BEF' });
                   }}
-                  className="px-4 py-2 bg-zinc-700 hover:bg-zinc-600 text-zinc-100 font-medium rounded-lg transition-colors"
+                  className="px-4 py-2 bg-line hover:bg-line-strong text-ink font-medium rounded-lg transition-colors"
                 >
                   Cancelar
                 </button>
@@ -283,18 +283,18 @@ export default function CollectionManager({
           )}
 
           {/* Árbol de colecciones */}
-          <div className="bg-zinc-800/30 rounded-lg border border-zinc-800 p-4">
+          <div className="bg-raised/30 rounded-lg border border-line p-4">
             {collectionTree.length > 0 ? (
               <div className="space-y-1">
                 {renderTree(collectionTree)}
               </div>
             ) : (
-              <div className="text-center py-12 text-zinc-500">
-                <svg className="w-16 h-16 mx-auto mb-4 text-zinc-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <div className="text-center py-12 text-muted">
+                <svg className="w-16 h-16 mx-auto mb-4 text-muted" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" />
                 </svg>
                 <p className="text-sm">No hay colecciones creadas</p>
-                <p className="text-xs text-zinc-600 mt-1">Crea tu primera colección para comenzar</p>
+                <p className="text-xs text-muted mt-1">Crea tu primera colección para comenzar</p>
               </div>
             )}
           </div>

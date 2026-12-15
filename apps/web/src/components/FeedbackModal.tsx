@@ -16,8 +16,8 @@ const VARIANT_STYLES: Record<NonNullable<FeedbackModalProps['variant']>, {
   icon: JSX.Element;
 }> = {
   info: {
-    bg: 'bg-blue-500/20',
-    text: 'text-blue-400',
+    bg: 'bg-accent/20',
+    text: 'text-accent-ink',
     label: 'Información',
     icon: (
       <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -26,8 +26,8 @@ const VARIANT_STYLES: Record<NonNullable<FeedbackModalProps['variant']>, {
     )
   },
   success: {
-    bg: 'bg-emerald-500/20',
-    text: 'text-emerald-400',
+    bg: 'bg-success/20',
+    text: 'text-success',
     label: 'Listo',
     icon: (
       <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -36,8 +36,8 @@ const VARIANT_STYLES: Record<NonNullable<FeedbackModalProps['variant']>, {
     )
   },
   error: {
-    bg: 'bg-red-500/20',
-    text: 'text-red-400',
+    bg: 'bg-danger/20',
+    text: 'text-danger',
     label: 'Ups',
     icon: (
       <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -67,28 +67,28 @@ export default function FeedbackModal({
       />
       <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
         <div
-          className="bg-zinc-900 rounded-lg border border-zinc-800 w-full max-w-md shadow-2xl"
+          className="bg-surface rounded-lg border border-line w-full max-w-md shadow-2xl"
           onClick={(e) => e.stopPropagation()}
           style={{ animation: 'slideUp 0.3s ease-out' }}
         >
-          <div className="p-6 border-b border-zinc-800">
+          <div className="p-6 border-b border-line">
             <div className="flex items-start gap-3">
               <div className={`flex-shrink-0 w-10 h-10 rounded-full flex items-center justify-center ${style.bg}`}>
                 <span className={style.text}>{style.icon}</span>
               </div>
               <div className="flex-1">
-                <p className="text-xs uppercase tracking-wide text-zinc-500 font-semibold">
+                <p className="text-xs uppercase tracking-wide text-muted font-semibold">
                   {style.label}
                 </p>
-                <h2 className="text-lg font-semibold text-white mt-1">{title}</h2>
-                <p className="text-sm text-zinc-400 mt-1">{message}</p>
+                <h2 className="text-lg font-semibold text-ink mt-1">{title}</h2>
+                <p className="text-sm text-muted mt-1">{message}</p>
               </div>
             </div>
           </div>
           <div className="p-6 flex justify-end">
             <button
               onClick={onClose}
-              className="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white font-medium rounded-lg transition-colors"
+              className="px-5 py-2 bg-accent hover:bg-accent-hover text-on-accent font-medium rounded-lg transition-colors"
             >
               {confirmText}
             </button>
