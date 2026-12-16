@@ -6,5 +6,5 @@
     "default_popup": "popup.html",
     "default_title": "Guardar en Redde"
   },
-  "permissions": ["tabs", "activeTab", "scripting"]
+  "permissions": ["tabs", "activeTab"]
 }

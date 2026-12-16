@@ -27,6 +27,13 @@ function initAdmin() {
   return getFirestore();
 }
 
+const escapeHtml = (value = '') => String(value)
+  .replace(/&/g, '&amp;')
+  .replace(/</g, '&lt;')
+  .replace(/>/g, '&gt;')
+  .replace(/"/g, '&quot;')
+  .replace(/'/g, '&#39;');
+
 function toNetscape(itemsByCollection) {
   const lines = [];
   lines.push('<!DOCTYPE NETSCAPE-Bookmark-file-1>');
@@ -36,11 +43,11 @@ function toNetscape(itemsByCollection) {
   lines.push('<DL><p>');
 
   for (const [collection, items] of Object.entries(itemsByCollection)) {
-    lines.push(`  <DT><H3>${collection}</H3>`);
+    lines.push(`  <DT><H3>${escapeHtml(collection)}</H3>`);
     lines.push('  <DL><p>');
     for (const it of items) {
-      const url = it.url.replace(/"/g, '&quot;');
-      const title = (it.title || it.url).replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      const url = escapeHtml(it.url);
+      const title = escapeHtml(it.title || it.url);
       lines.push(`    <DT><A HREF="${url}">${title}</A>`);
     }
     lines.push('  </DL><p>');

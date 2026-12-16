@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { auth, db } from '../firebase';
 import { addDoc, collection, serverTimestamp } from 'firebase/firestore';
+import { isSafeHttpUrl } from '../utils/url';
 // import { httpsCallable, getFunctions } from 'firebase/functions'; // si usas fetchMetadata
 
 const FALLBACK_IMAGE = '/trace.svg';
@@ -29,7 +30,7 @@ export default function NewBookmark({ url="" }: { url?: string }) {
 
   async function save(e: React.FormEvent) {
     e.preventDefault();
-    const user = auth.currentUser; if (!user || !value) return;
+    const user = auth.currentUser; if (!user || !isSafeHttpUrl(value)) return;
     const data = {
       url: value,
       title: meta?.title || value,

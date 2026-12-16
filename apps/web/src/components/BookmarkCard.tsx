@@ -1,18 +1,22 @@
 import { useState } from 'react';
-import type { Bookmark } from '../types';
+import type { Bookmark, Collection } from '../types';
+import { safeHref } from '../utils/url';
 
 interface BookmarkCardProps {
   bookmark: Bookmark;
+  collection?: Collection;
   onDelete?: (id: string) => void;
   onPin?: (id: string) => void;
   onEdit?: (bookmark: Bookmark) => void;
 }
 
-const FALLBACK_IMAGE = '/trace.svg';
+const DEFAULT_COLOR = '#1E9BEF';
 
-export default function BookmarkCard({ bookmark, onDelete, onPin, onEdit }: BookmarkCardProps) {
-  const { id, url, title, description, faviconUrl, screenshotUrl, tags, pinned, createdAt, collectionId } = bookmark;
+export default function BookmarkCard({ bookmark, collection, onDelete, onPin, onEdit }: BookmarkCardProps) {
+  const { id, url, title, faviconUrl, screenshotUrl, tags, pinned, createdAt } = bookmark;
   const [isScreenshotBroken, setIsScreenshotBroken] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const color = collection?.color || DEFAULT_COLOR;
 
   const formatDate = (timestamp: any) => {
     if (!timestamp) return '';
@@ -29,142 +33,139 @@ export default function BookmarkCard({ bookmark, onDelete, onPin, onEdit }: Book
   };
 
   const getScreenshot = () => {
-    if (isScreenshotBroken) return FALLBACK_IMAGE;
+    if (isScreenshotBroken) return null;
     if (screenshotUrl) return screenshotUrl;
-    // Usar favicon grande como fallback, o generar con thum.io
+    // Usar el servicio de screenshot como fallback
     if (url) {
       try {
-        const urlObj = new URL(url);
-        // Usar el servicio de screenshot como fallback
+        new URL(url);
         return `https://image.thum.io/get/width/800/crop/600/${encodeURIComponent(url)}`;
       } catch {
-        return FALLBACK_IMAGE;
+        return null;
       }
     }
-    return FALLBACK_IMAGE;
+    return null;
   };
 
+  const domain = getDomain();
+  const screenshot = getScreenshot();
+  const initial = (domain.replace(/^(docs|developer|blog|app)\./, '').charAt(0) || '?').toUpperCase();
+
+  // Miniatura sin imagen: tono de la colección mezclado con la superficie del tema
+  const tintStyle = {
+    background: `color-mix(in srgb, ${color} 16%, rgb(var(--c-surface)))`,
+    color: `color-mix(in srgb, ${color} 62%, rgb(var(--c-ink)))`
+  };
+
+  const copyLink = async () => {
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    } catch {
+      // El portapapeles puede no estar disponible (contexto no seguro)
+    }
+  };
+
+  const actionClass = 'w-9 h-9 grid place-items-center rounded-lg text-muted hover:text-ink hover:bg-raised transition-colors';
+
   return (
-    <article className="group relative bg-zinc-900/50 rounded-lg overflow-hidden border border-zinc-800/50 hover:border-zinc-700/50 transition-all duration-200">
-      {/* Screenshot/Preview */}
-      <a href={url} target="_blank" rel="noopener noreferrer" className="block relative">
-        <div className="relative aspect-video overflow-hidden bg-zinc-950">
+    <article className="group flex flex-col bg-surface rounded-[14px] overflow-hidden border border-line hover:border-line-strong transition-colors">
+      {/* Miniatura */}
+      <a
+        href={safeHref(url)}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="relative block aspect-video overflow-hidden"
+        style={screenshot ? undefined : tintStyle}
+      >
+        {screenshot ? (
           <img
-            src={getScreenshot()}
-            alt={title || url}
+            src={screenshot}
+            alt=""
             className="w-full h-full object-cover"
             loading="lazy"
-            onError={() => {
-              if (!isScreenshotBroken) {
-                setIsScreenshotBroken(true);
-              }
-            }}
+            onError={() => setIsScreenshotBroken(true)}
           />
-          {/* Gradient overlay */}
-          <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent"></div>
-
-          {/* Badge de colección (si tiene) */}
-          {collectionId && (
-            <div className="absolute top-2 left-2">
-              <div className="px-2 py-1 bg-purple-600/90 backdrop-blur-sm text-white text-xs font-medium rounded flex items-center gap-1">
-                <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" />
-                </svg>
-              </div>
-            </div>
-          )}
-        </div>
-
-        {/* Contenido */}
-        <div className="p-3">
-          <div className="flex items-start gap-2 mb-2">
-            {faviconUrl ? (
-              <img
-                src={faviconUrl}
-                alt=""
-                className="w-4 h-4 mt-0.5 flex-shrink-0"
-                onError={(e) => {
-                  e.currentTarget.onerror = null;
-                  e.currentTarget.src = FALLBACK_IMAGE;
-                  e.currentTarget.classList.add('opacity-70');
-                }}
-              />
-            ) : null}
-
-            <div className="flex-1 min-w-0">
-              <h3 className="font-medium text-sm text-zinc-100 line-clamp-2 mb-0.5">
-                {title || url}
-              </h3>
-              <p className="text-xs text-zinc-500 truncate">
-                {getDomain()}
-              </p>
-            </div>
+        ) : (
+          <div className="absolute inset-0 flex items-end gap-3 p-4">
+            <span className="w-11 h-11 rounded-[10px] bg-surface grid place-items-center font-display text-xl font-semibold" style={{ color: tintStyle.color }}>
+              {initial}
+            </span>
+            <span className="font-mono text-[13px] font-medium opacity-90 truncate">{domain}</span>
           </div>
+        )}
+
+        <div className="absolute top-3 inset-x-3 flex items-center justify-between gap-2">
+          {collection ? (
+            <span className="inline-flex items-center gap-1.5 min-h-[24px] px-2 rounded-md bg-surface text-ink text-xs font-medium max-w-[75%]">
+              <span className="w-1.5 h-1.5 rounded-[2px] flex-shrink-0" style={{ backgroundColor: color }} />
+              <span className="truncate">{collection.name}</span>
+            </span>
+          ) : <span />}
+          {pinned && (
+            <span className="w-7 h-7 grid place-items-center rounded-md bg-surface text-accent" role="img" aria-label="Fijado">
+              <svg aria-hidden="true" className="w-4 h-4" viewBox="0 0 24 24" fill="currentColor"><path d="M6 3h12v18l-6-4-6 4z" /></svg>
+            </span>
+          )}
         </div>
       </a>
 
-      {/* Footer con acciones */}
-      <div className="px-3 pb-3 flex items-center justify-between border-t border-zinc-800/50 pt-2">
-        {/* Metadata izquierda */}
-        <div className="flex items-center gap-2 text-xs text-zinc-500 min-w-0 flex-1">
-          {tags && tags.length > 0 && (
-            <span className="truncate">#{tags[0]}</span>
+      {/* Contenido */}
+      <div className="px-4 pt-3.5 pb-1.5 flex flex-col gap-2">
+        <a href={safeHref(url)} target="_blank" rel="noopener noreferrer" className="flex items-start gap-2">
+          {faviconUrl && (
+            <img
+              src={faviconUrl}
+              alt=""
+              className="w-4 h-4 mt-[3px] flex-shrink-0"
+              onError={(e) => { e.currentTarget.style.display = 'none'; }}
+            />
           )}
-          {createdAt && (
-            <span className="whitespace-nowrap">{formatDate(createdAt)}</span>
-          )}
+          <h3 className="text-[15px] font-semibold leading-snug line-clamp-2">{title || url}</h3>
+        </a>
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-xs text-muted">
+          {screenshot && <span className="truncate max-w-full">{domain}</span>}
+          {tags?.slice(0, 3).map(tag => <span key={tag}>#{tag}</span>)}
         </div>
+      </div>
 
-        {/* Acciones derecha */}
-        <div className="flex items-center gap-0.5 flex-shrink-0">
-          <button
-            onClick={(e) => {
-              e.preventDefault();
-              onEdit?.(bookmark);
-            }}
-            className="p-1.5 hover:bg-zinc-800 rounded transition-colors"
-            title="Edit"
-          >
-            <svg className="w-4 h-4 text-zinc-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-            </svg>
+      {/* Pie con acciones */}
+      <div className="mt-auto pl-4 pr-2 pb-2 pt-1 flex items-center justify-between gap-2">
+        <span className="text-xs text-muted whitespace-nowrap">{formatDate(createdAt)}</span>
+        <div className="flex items-center">
+          <button type="button" onClick={() => onEdit?.(bookmark)} className={actionClass} aria-label="Editar" title="Editar">
+            <svg aria-hidden="true" className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z" /></svg>
           </button>
-
           <button
-            onClick={(e) => {
-              e.preventDefault();
-              onPin?.(id);
-            }}
-            className="p-1.5 hover:bg-zinc-800 rounded transition-colors"
-            title={pinned ? "Unpin" : "Pin"}
+            type="button"
+            onClick={() => onPin?.(id)}
+            className={actionClass}
+            aria-label={pinned ? 'Quitar de fijados' : 'Fijar'}
+            aria-pressed={!!pinned}
+            title={pinned ? 'Quitar de fijados' : 'Fijar'}
           >
-            <svg className={`w-4 h-4 ${pinned ? 'text-yellow-500 fill-yellow-500' : 'text-zinc-500'}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z" />
-            </svg>
+            <svg aria-hidden="true" className={`w-4 h-4 ${pinned ? 'text-accent' : ''}`} fill={pinned ? 'currentColor' : 'none'} viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8} strokeLinejoin="round"><path d="M6 3h12v18l-6-4-6 4z" /></svg>
           </button>
-
+          <button type="button" onClick={copyLink} className={actionClass} aria-label={copied ? 'Enlace copiado' : 'Copiar enlace'} title={copied ? 'Copiado' : 'Copiar enlace'}>
+            {copied ? (
+              <svg aria-hidden="true" className="w-4 h-4 text-success" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round"><path d="m5 12 5 5 9-10" /></svg>
+            ) : (
+              <svg aria-hidden="true" className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8} strokeLinejoin="round"><rect x="8" y="8" width="12" height="12" rx="2" /><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3" /></svg>
+            )}
+          </button>
           <button
-            onClick={(e) => {
-              e.preventDefault();
-              if (confirm('Delete this bookmark?')) {
+            type="button"
+            onClick={() => {
+              if (confirm('¿Eliminar este enlace?')) {
                 onDelete?.(id);
               }
             }}
-            className="p-1.5 hover:bg-zinc-800 rounded transition-colors"
-            title="Delete"
+            className="w-9 h-9 grid place-items-center rounded-lg text-muted hover:text-danger hover:bg-danger/10 transition-colors"
+            aria-label="Eliminar"
+            title="Eliminar"
           >
-            <svg className="w-4 h-4 text-zinc-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-            </svg>
-          </button>
-
-          <button
-            className="p-1.5 hover:bg-zinc-800 rounded transition-colors"
-            title="More"
-          >
-            <svg className="w-4 h-4 text-zinc-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 5v.01M12 12v.01M12 19v.01M12 6a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2z" />
-            </svg>
+            <svg aria-hidden="true" className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round"><path d="M4 7h16M10 11v6M14 11v6M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2l1-12M9 7V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v3" /></svg>
           </button>
         </div>
       </div>

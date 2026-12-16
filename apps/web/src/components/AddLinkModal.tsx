@@ -135,15 +135,15 @@ export default function AddLinkModal({
       {/* Modal */}
       <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
         <div
-          className="bg-zinc-900 rounded-xl border border-zinc-800 w-full max-w-lg shadow-2xl animate-slideUp"
+          className="bg-surface rounded-xl border border-line w-full max-w-lg shadow-2xl animate-slideUp"
           onClick={(e) => e.stopPropagation()}
         >
           {/* Header */}
-          <div className="flex items-center justify-between p-6 border-b border-zinc-800">
-            <h2 className="text-xl font-bold text-zinc-100">Create New Link</h2>
+          <div className="flex items-center justify-between p-6 border-b border-line">
+            <h2 className="text-xl font-bold text-ink">Create New Link</h2>
             <button
               onClick={onClose}
-              className="p-1 text-zinc-500 hover:text-zinc-300 transition-colors"
+              className="p-1 text-muted hover:text-ink-2 transition-colors"
             >
               <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
@@ -156,7 +156,7 @@ export default function AddLinkModal({
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {/* Link URL */}
               <div className="md:col-span-1">
-                <label className="block text-sm font-medium text-zinc-300 mb-2">
+                <label className="block text-sm font-medium text-ink-2 mb-2">
                   Link
                 </label>
                 <input
@@ -164,7 +164,7 @@ export default function AddLinkModal({
                   value={url}
                   onChange={(e) => setUrl(e.target.value)}
                   placeholder="e.g. http://example.com/"
-                  className="w-full px-3 py-2 bg-zinc-950 border border-zinc-800 rounded-lg text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-blue-600 focus:ring-1 focus:ring-blue-600"
+                  className="w-full px-3 py-2 bg-canvas border border-line rounded-lg text-ink placeholder-muted focus:outline-none focus:border-signal focus:ring-1 focus:ring-signal"
                   required
                   autoFocus
                 />
@@ -172,25 +172,25 @@ export default function AddLinkModal({
 
               {/* Collection */}
               <div className="md:col-span-1 relative">
-                <label className="block text-sm font-medium text-zinc-300 mb-2">
+                <label className="block text-sm font-medium text-ink-2 mb-2">
                   Collection
                 </label>
                 <button
                   type="button"
                   onClick={() => setShowCollectionDropdown(!showCollectionDropdown)}
-                  className="w-full px-3 py-2 bg-zinc-950 border border-zinc-800 rounded-lg text-zinc-100 text-left flex items-center justify-between hover:border-zinc-700 focus:outline-none focus:border-blue-600"
+                  className="w-full px-3 py-2 bg-canvas border border-line rounded-lg text-ink text-left flex items-center justify-between hover:border-line-strong focus:outline-none focus:border-signal"
                 >
                   <span className="truncate">
                     {selectedCollection?.name || 'Unorganized'}
                   </span>
-                  <svg className="w-4 h-4 text-zinc-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <svg className="w-4 h-4 text-muted" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
                   </svg>
                 </button>
 
                 {/* Collection Dropdown */}
                 {showCollectionDropdown && (
-                  <div className="absolute z-10 w-full mt-1 bg-zinc-900 border border-zinc-800 rounded-lg shadow-xl max-h-60 overflow-auto">
+                  <div className="absolute z-10 w-full mt-1 bg-surface border border-line rounded-lg shadow-xl max-h-60 overflow-auto">
                     <div className="p-2">
                       <button
                         type="button"
@@ -198,10 +198,10 @@ export default function AddLinkModal({
                           setCollectionId('inbox');
                           setShowCollectionDropdown(false);
                         }}
-                        className="w-full px-3 py-2 text-left text-zinc-300 hover:bg-zinc-800 rounded-lg transition-colors"
+                        className="w-full px-3 py-2 text-left text-ink-2 hover:bg-raised rounded-lg transition-colors"
                       >
                         <div className="font-medium">Unorganized</div>
-                        <div className="text-xs text-zinc-500">Default collection</div>
+                        <div className="text-xs text-muted">Default collection</div>
                       </button>
                       {hierarchicalCollections.map((collection) => (
                         <button
@@ -211,12 +211,12 @@ export default function AddLinkModal({
                             setCollectionId(collection.id);
                             setShowCollectionDropdown(false);
                           }}
-                          className="w-full px-3 py-2 text-left text-zinc-300 hover:bg-zinc-800 rounded-lg transition-colors flex items-center gap-2"
+                          className="w-full px-3 py-2 text-left text-ink-2 hover:bg-raised rounded-lg transition-colors flex items-center gap-2"
                           style={{ paddingLeft: `${collection.level * 16 + 12}px` }}
                         >
                           <div
                             className="w-2 h-2 rounded-full flex-shrink-0"
-                            style={{ backgroundColor: collection.color || '#6366f1' }}
+                            style={{ backgroundColor: collection.color || '#1E9BEF' }}
                           />
                           <div className="flex-1 min-w-0">
                             <div className="font-medium truncate">
@@ -224,7 +224,7 @@ export default function AddLinkModal({
                               {collection.name}
                             </div>
                             {collection.description && (
-                              <div className="text-xs text-zinc-500 truncate">{collection.description}</div>
+                              <div className="text-xs text-muted truncate">{collection.description}</div>
                             )}
                           </div>
                         </button>
@@ -237,7 +237,7 @@ export default function AddLinkModal({
 
             {/* Name */}
             <div>
-              <label className="block text-sm font-medium text-zinc-300 mb-2">
+              <label className="block text-sm font-medium text-ink-2 mb-2">
                 Name
               </label>
               <input
@@ -245,24 +245,24 @@ export default function AddLinkModal({
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="Will be auto generated if left empty"
-                className="w-full px-3 py-2 bg-zinc-950 border border-zinc-800 rounded-lg text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-blue-600 focus:ring-1 focus:ring-blue-600"
+                className="w-full px-3 py-2 bg-canvas border border-line rounded-lg text-ink placeholder-muted focus:outline-none focus:border-signal focus:ring-1 focus:ring-signal"
               />
             </div>
 
             {/* Tags */}
             <div className="relative">
-              <label className="block text-sm font-medium text-zinc-300 mb-2">
+              <label className="block text-sm font-medium text-ink-2 mb-2">
                 Tags
               </label>
               <div
-                className="w-full min-h-[42px] px-3 py-2 bg-zinc-950 border border-zinc-800 rounded-lg focus-within:border-blue-600 focus-within:ring-1 focus-within:ring-blue-600"
+                className="w-full min-h-[42px] px-3 py-2 bg-canvas border border-line rounded-lg focus-within:border-signal focus-within:ring-1 focus-within:ring-signal"
                 onClick={() => setShowTagDropdown(true)}
               >
                 <div className="flex flex-wrap gap-2">
                   {selectedTags.map((tag) => (
                     <span
                       key={tag}
-                      className="inline-flex items-center gap-1 px-2 py-1 bg-zinc-800 text-zinc-300 text-sm rounded-md"
+                      className="inline-flex items-center gap-1 px-2 py-1 bg-raised text-ink-2 text-sm rounded-md"
                     >
                       {tag}
                       <button
@@ -271,7 +271,7 @@ export default function AddLinkModal({
                           e.stopPropagation();
                           removeTag(tag);
                         }}
-                        className="text-zinc-500 hover:text-zinc-300"
+                        className="text-muted hover:text-ink-2"
                       >
                         <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
@@ -295,22 +295,22 @@ export default function AddLinkModal({
                       }
                     }}
                     placeholder={selectedTags.length === 0 ? "Choose or add custom tags..." : ""}
-                    className="flex-1 min-w-[200px] bg-transparent text-zinc-100 placeholder-zinc-600 focus:outline-none"
+                    className="flex-1 min-w-[200px] bg-transparent text-ink placeholder-muted focus:outline-none"
                   />
                 </div>
               </div>
 
               {/* Tags Dropdown */}
               {showTagDropdown && (filteredTags.length > 0 || tagInput.trim()) && (
-                <div className="absolute z-10 w-full mt-1 bg-zinc-900 border border-zinc-800 rounded-lg shadow-xl max-h-48 overflow-auto">
+                <div className="absolute z-10 w-full mt-1 bg-surface border border-line rounded-lg shadow-xl max-h-48 overflow-auto">
                   <div className="p-2">
                     {tagInput.trim() && !existingTags.includes(tagInput.trim().toLowerCase()) && (
                       <button
                         type="button"
                         onClick={() => addTag(tagInput)}
-                        className="w-full px-3 py-2 text-left text-zinc-300 hover:bg-zinc-800 rounded-lg transition-colors"
+                        className="w-full px-3 py-2 text-left text-ink-2 hover:bg-raised rounded-lg transition-colors"
                       >
-                        <span className="text-blue-400">Create:</span> "{tagInput}"
+                        <span className="text-accent-ink">Create:</span> "{tagInput}"
                       </button>
                     )}
                     {filteredTags.map((tag) => (
@@ -318,7 +318,7 @@ export default function AddLinkModal({
                         key={tag}
                         type="button"
                         onClick={() => addTag(tag)}
-                        className="w-full px-3 py-2 text-left text-zinc-300 hover:bg-zinc-800 rounded-lg transition-colors"
+                        className="w-full px-3 py-2 text-left text-ink-2 hover:bg-raised rounded-lg transition-colors"
                       >
                         {tag}
                       </button>
@@ -331,7 +331,7 @@ export default function AddLinkModal({
             {/* Description (Hidden by default) */}
             {showOptions && (
               <div>
-                <label className="block text-sm font-medium text-zinc-300 mb-2">
+                <label className="block text-sm font-medium text-ink-2 mb-2">
                   Description
                 </label>
                 <textarea
@@ -339,7 +339,7 @@ export default function AddLinkModal({
                   onChange={(e) => setDescription(e.target.value)}
                   placeholder="Notes, thoughts, etc."
                   rows={4}
-                  className="w-full px-3 py-2 bg-zinc-950 border border-zinc-800 rounded-lg text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-blue-600 focus:ring-1 focus:ring-blue-600 resize-none"
+                  className="w-full px-3 py-2 bg-canvas border border-line rounded-lg text-ink placeholder-muted focus:outline-none focus:border-signal focus:ring-1 focus:ring-signal resize-none"
                 />
               </div>
             )}
@@ -348,7 +348,7 @@ export default function AddLinkModal({
             <button
               type="button"
               onClick={() => setShowOptions(!showOptions)}
-              className="text-sm text-zinc-500 hover:text-zinc-300 transition-colors flex items-center gap-1"
+              className="text-sm text-muted hover:text-ink-2 transition-colors flex items-center gap-1"
             >
               {showOptions ? 'Hide' : 'Show'} Options
               <svg
@@ -367,14 +367,14 @@ export default function AddLinkModal({
                 type="button"
                 onClick={onClose}
                 disabled={isSubmitting}
-                className="flex-1 px-4 py-2.5 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 font-medium rounded-lg transition-colors disabled:opacity-50"
+                className="flex-1 px-4 py-2.5 bg-raised hover:bg-line text-ink-2 font-medium rounded-lg transition-colors disabled:opacity-50"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={!url || isSubmitting}
-                className="flex-1 px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-medium rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                className="flex-1 px-4 py-2.5 bg-accent hover:bg-accent-hover text-on-accent font-medium rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {isSubmitting ? 'Creating...' : 'Create Link'}
               </button>

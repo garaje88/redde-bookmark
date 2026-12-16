@@ -8,6 +8,7 @@ import {
 } from 'firebase/firestore';
 import type { Bookmark, Collection } from '../types';
 import BookmarkCard from '../components/BookmarkCard';
+import { isSafeHttpUrl, safeHref } from '../utils/url';
 import Sidebar from '../components/Sidebar';
 import AddLinkModal from '../components/AddLinkModal';
 import CollectionModal from '../components/CollectionModal';
@@ -16,6 +17,8 @@ import CollectionManager from '../components/CollectionManager';
 import DashboardStats from '../components/DashboardStats';
 import ConfirmModal from '../components/ConfirmModal';
 import FeedbackModal from '../components/FeedbackModal';
+import StatsView from '../components/StatsView';
+import ThemeToggle from '../components/ThemeToggle';
 
 const COLLECTION_COLORS = [
   '#3b82f6',
@@ -347,7 +350,7 @@ export default function BookmarkApp() {
   const [showFabMenu, setShowFabMenu] = useState(false);
   const [showUserMenu, setShowUserMenu] = useState(false);
   const [showMobileSidebar, setShowMobileSidebar] = useState(false);
-  const [activeView, setActiveView] = useState<'home' | 'links' | 'pinned' | 'collection' | 'collections'>('collections');
+  const [activeView, setActiveView] = useState<'home' | 'links' | 'pinned' | 'collection' | 'collections' | 'stats'>('stats');
   const [activeCollection, setActiveCollection] = useState<string | undefined>();
   const [activeTag, setActiveTag] = useState<string | undefined>();
   const [collectionPath, setCollectionPath] = useState<string[]>([]);
@@ -357,6 +360,7 @@ export default function BookmarkApp() {
   const [isImporting, setIsImporting] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
   const [statusModal, setStatusModal] = useState<StatusModalState | null>(null);
   const [columnWidths, setColumnWidths] = useState<Record<number, number>>({
     0: COLUMN_BASE_WIDTHS[0],
@@ -378,6 +382,17 @@ export default function BookmarkApp() {
   const closeStatusModal = () => setStatusModal(null);
 
   useEffect(() => onAuthStateChanged(auth, setUser), []);
+
+  useEffect(() => {
+    const handleShortcut = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        searchInputRef.current?.focus();
+      }
+    };
+    window.addEventListener('keydown', handleShortcut);
+    return () => window.removeEventListener('keydown', handleShortcut);
+  }, []);
 
   useEffect(() => {
     if (resizingLevel === null) return;
@@ -477,6 +492,11 @@ export default function BookmarkApp() {
     }
     return counts;
   }, [bookmarks, unassignedBookmarks.length]);
+
+  const collectionById = useMemo(
+    () => new Map(collections.map(c => [c.id, c] as const)),
+    [collections]
+  );
 
   const childCountByCollection = useMemo(() => {
     const counts: Record<string, number> = {};
@@ -629,6 +649,16 @@ export default function BookmarkApp() {
 
   const handleClearCollectionPath = () => setCollectionPath([]);
 
+  function assertSafeBookmarkUrl(url: string) {
+    if (isSafeHttpUrl(url)) return;
+    showStatusModal({
+      title: 'URL no permitida',
+      message: 'Solo se pueden guardar enlaces que empiecen por http:// o https://.',
+      variant: 'error'
+    });
+    throw new Error('URL de marcador no permitida');
+  }
+
   async function handleCreateBookmark(data: {
     url: string;
     name: string;
@@ -637,6 +667,7 @@ export default function BookmarkApp() {
     tags: string[];
   }) {
     if (!user) return;
+    assertSafeBookmarkUrl(data.url);
 
     const urlObj = new URL(data.url);
     const screenshotUrl = `https://image.thum.io/get/width/800/crop/600/${encodeURIComponent(data.url)}`;
@@ -724,9 +755,10 @@ export default function BookmarkApp() {
     tags: string[];
   }) {
     if (!user || !editingBookmark) return;
+    assertSafeBookmarkUrl(data.url);
 
     const urlObj = new URL(data.url);
-    const screenshotUrl = `https://image.thum.io/get/width/800/crop/600/${data.url}`;
+    const screenshotUrl = `https://image.thum.io/get/width/800/crop/600/${encodeURIComponent(data.url)}`;
 
     await updateDoc(doc(db, `users/${user.uid}/bookmarks`, editingBookmark.id), {
       url: data.url,
@@ -837,6 +869,10 @@ export default function BookmarkApp() {
             stats.collections += 1;
             await persistNodes(nodeItem.children, collectionRef.id);
           } else {
+            if (!isSafeHttpUrl(nodeItem.url)) {
+              console.warn('Marcador omitido por esquema no permitido', nodeItem.url);
+              continue;
+            }
             try {
               const urlObj = new URL(nodeItem.url);
               const screenshotUrl = `https://image.thum.io/get/width/800/crop/600/${encodeURIComponent(nodeItem.url)}`;
@@ -891,8 +927,8 @@ export default function BookmarkApp() {
   }
 
   const getHeaderTitle = () => {
-    if (activeView === 'pinned') return 'Anclados';
-    if (activeView === 'links') return 'Todos los Links';
+    if (activeView === 'pinned') return 'Fijados';
+    if (activeView === 'links') return 'Todos los enlaces';
     if (activeView === 'collections') return 'Colecciones';
     if (activeView === 'collection' && activeCollection) {
       const col = collections.find(c => c.id === activeCollection);
@@ -904,10 +940,9 @@ export default function BookmarkApp() {
 
   if (!user) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-blue-600 via-purple-600 to-blue-700 flex items-center justify-center p-4">
+      <div className="min-h-screen bg-canvas flex items-center justify-center p-4">
         <div className="w-full max-w-md">
-          {/* Glassmorphic Card */}
-          <div className="bg-white/95 backdrop-blur-xl rounded-3xl shadow-2xl p-8 sm:p-12">
+          <div className="bg-surface border border-line rounded-2xl shadow-sm p-8 sm:p-12">
             {/* Logo */}
             <div className="flex justify-center mb-6">
               <img
@@ -919,15 +954,15 @@ export default function BookmarkApp() {
 
             {/* Title */}
             <div className="text-center mb-8">
-              <h1 className="text-2xl sm:text-3xl font-bold text-zinc-900 mb-2">redde bookmark</h1>
-              <p className="text-sm text-zinc-600">Continue with your preferred account</p>
+              <h1 className="font-display text-3xl sm:text-4xl font-semibold tracking-tight mb-2">redde</h1>
+              <p className="text-sm text-muted">Guarda y organiza tus enlaces. Entra con tu cuenta.</p>
             </div>
 
             {/* Login Buttons */}
             <div className="space-y-3 mb-6">
               <button
                 onClick={() => signInWithPopup(auth, googleProvider)}
-                className="w-full flex items-center justify-center gap-3 px-6 py-3.5 bg-white text-zinc-900 font-medium rounded-xl border border-zinc-200 hover:bg-zinc-50 hover:border-zinc-300 transition-all shadow-sm hover:shadow-md"
+                className="w-full flex items-center justify-center gap-3 px-6 min-h-[48px] bg-surface text-ink font-medium rounded-[10px] border border-line hover:bg-raised transition-colors"
               >
                 <svg className="w-5 h-5" viewBox="0 0 24 24">
                   <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
@@ -935,17 +970,17 @@ export default function BookmarkApp() {
                   <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/>
                   <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
                 </svg>
-                Continue with Google
+                Continuar con Google
               </button>
 
               <button
                 onClick={() => signInWithPopup(auth, githubProvider)}
-                className="w-full flex items-center justify-center gap-3 px-6 py-3.5 bg-zinc-900 text-white font-medium rounded-xl hover:bg-zinc-800 transition-all shadow-sm hover:shadow-md"
+                className="w-full flex items-center justify-center gap-3 px-6 min-h-[48px] bg-ink text-canvas font-medium rounded-[10px] hover:bg-ink/90 transition-colors"
               >
                 <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
                   <path d="M12 0c-6.626 0-12 5.373-12 12 0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23.957-.266 1.983-.399 3.003-.404 1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576 4.765-1.589 8.199-6.086 8.199-11.386 0-6.627-5.373-12-12-12z"/>
                 </svg>
-                Continue with GitHub
+                Continuar con GitHub
               </button>
             </div>
 
@@ -953,9 +988,9 @@ export default function BookmarkApp() {
             <div className="text-center">
               <a
                 href="#"
-                className="text-xs text-zinc-500 hover:text-zinc-700 transition-colors underline decoration-dotted"
+                className="text-xs text-muted hover:text-ink transition-colors underline decoration-dotted"
               >
-                Terms of Service
+                Términos del servicio
               </a>
             </div>
           </div>
@@ -965,7 +1000,7 @@ export default function BookmarkApp() {
   }
 
   return (
-    <div className="flex min-h-screen w-full bg-gradient-to-br from-blue-600 via-purple-600 to-blue-700 text-zinc-100">
+    <div className="flex min-h-screen w-full bg-canvas text-ink">
       <input
         ref={fileInputRef}
         type="file"
@@ -978,6 +1013,9 @@ export default function BookmarkApp() {
         collections={collections}
         tags={tags}
         collectionCounts={collectionCounts}
+        totalLinks={bookmarks.length}
+        pinnedCount={bookmarks.filter(b => b.pinned).length}
+        activeView={activeView}
         activeCollection={activeCollection}
         activeTag={activeTag}
         onCollectionClick={(id) => {
@@ -1008,43 +1046,55 @@ export default function BookmarkApp() {
           setActiveCollection(undefined);
           setActiveTag(undefined);
         }}
+        onStatsClick={() => {
+          setActiveView('stats');
+          setActiveCollection(undefined);
+          setActiveTag(undefined);
+        }}
       />
 
       {/* Main content */}
-      <main className="flex-1 min-h-screen w-full overflow-x-hidden bg-gradient-to-br from-blue-600/5 via-purple-600/5 to-blue-700/5">
+      <main className="flex-1 min-w-0 min-h-screen w-full overflow-x-hidden bg-canvas">
         {/* Header */}
-        <header className="sticky top-0 z-10 bg-zinc-950/80 backdrop-blur-xl border-b-2 border-zinc-700/50 shadow-lg">
-          <div className="flex items-center justify-between px-4 sm:px-6 py-3">
+        <header className="sticky top-0 z-10 bg-canvas/85 backdrop-blur-xl border-b border-line">
+          <div className="flex items-center justify-between gap-3 px-4 sm:px-6 lg:px-10 py-3">
             {/* Left: Menu + Search */}
-            <div className="flex items-center gap-3 flex-1 max-w-xl">
+            <div className="flex items-center gap-3 flex-1 max-w-2xl">
               {/* Mobile menu button */}
               <button
                 onClick={() => setShowMobileSidebar(true)}
-                className="lg:hidden p-2 hover:bg-zinc-800/50 rounded-md transition-colors"
+                aria-label="Abrir menú"
+                className="lg:hidden w-11 h-11 grid place-items-center hover:bg-raised rounded-[10px] transition-colors"
               >
-                <svg className="w-5 h-5 text-zinc-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <svg className="w-5 h-5 text-muted" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
                 </svg>
               </button>
 
               {/* Search */}
               <div className="flex-1 relative">
-                <svg className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <svg aria-hidden="true" className="absolute left-3.5 top-1/2 -translate-y-1/2 w-[18px] h-[18px] text-muted" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
                 </svg>
                 <input
-                  type="text"
-                  placeholder="Search for Links"
+                  ref={searchInputRef}
+                  type="search"
+                  aria-label="Buscar enlaces"
+                  placeholder="Buscar por título, URL o #etiqueta"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="w-full pl-9 pr-9 py-2 bg-zinc-900/50 border border-zinc-800/50 rounded-md text-sm text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-zinc-700 focus:bg-zinc-900 transition-colors"
+                  className="w-full min-h-[44px] pl-10 pr-14 bg-surface border border-line rounded-[10px] text-sm text-ink placeholder-muted focus:outline-none focus:border-signal transition-colors [&::-webkit-search-cancel-button]:hidden"
                 />
+                {!searchQuery && (
+                  <kbd aria-hidden="true" className="absolute right-3 top-1/2 -translate-y-1/2 px-1.5 py-0.5 border border-line rounded-md font-mono text-[11px] text-muted">⌘K</kbd>
+                )}
                 {searchQuery && (
                   <button
                     onClick={() => setSearchQuery('')}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 p-0.5 hover:bg-zinc-800 rounded transition-colors"
+                    aria-label="Limpiar búsqueda"
+                    className="absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 grid place-items-center hover:bg-raised rounded-md transition-colors"
                   >
-                    <svg className="w-3.5 h-3.5 text-zinc-500 hover:text-zinc-300" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <svg className="w-3.5 h-3.5 text-muted hover:text-ink-2" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
                     </svg>
                   </button>
@@ -1054,35 +1104,44 @@ export default function BookmarkApp() {
 
             {/* Right: Action buttons */}
             <div className="flex items-center gap-2">
-              {/* New button */}
               <button
-                onClick={() => setShowFabMenu(!showFabMenu)}
-                className="flex items-center gap-1.5 px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium rounded-md transition-colors"
+                type="button"
+                onClick={triggerHtmlImport}
+                disabled={isImporting}
+                className="hidden md:inline-flex items-center gap-2 min-h-[44px] px-4 border border-line rounded-[10px] bg-surface text-ink text-sm font-medium hover:bg-raised transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
+                <svg aria-hidden="true" className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M12 15V3M7 8l5-5 5 5M4 21h16" />
                 </svg>
-                <span className="hidden sm:inline">New</span>
+                {isImporting ? 'Importando…' : 'Importar HTML'}
               </button>
 
-              {/* Theme toggle */}
+              {/* New button */}
               <button
-                className="hidden sm:block p-2 hover:bg-zinc-800/50 rounded-md transition-colors"
+                type="button"
+                onClick={() => setShowFabMenu(!showFabMenu)}
+                aria-haspopup="menu"
+                aria-expanded={showFabMenu}
+                className="inline-flex items-center gap-2 min-h-[44px] px-4 sm:px-[18px] bg-accent hover:bg-accent-hover text-on-accent text-sm font-semibold rounded-[10px] transition-colors"
               >
-                <svg className="w-4 h-4 text-zinc-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
+                <svg aria-hidden="true" className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round">
+                  <path d="M12 5v14M5 12h14" />
                 </svg>
+                <span className="hidden sm:inline">Nuevo</span>
               </button>
+
+              <ThemeToggle className="hidden sm:grid" />
 
               {/* User avatar */}
               <button
                 onClick={() => setShowUserMenu(!showUserMenu)}
-                className="relative w-8 h-8 rounded-full overflow-hidden border border-zinc-700 hover:border-zinc-600 transition-colors"
+                aria-label="Menú de usuario"
+                className="relative w-10 h-10 rounded-full overflow-hidden border border-line hover:border-line-strong transition-colors"
               >
                 {user?.photoURL ? (
                   <img src={user.photoURL} alt={user.displayName || 'User'} className="w-full h-full object-cover" />
                 ) : (
-                  <div className="w-full h-full bg-gradient-to-br from-blue-500 to-purple-600 flex items-center justify-center text-white text-xs font-semibold">
+                  <div className="w-full h-full bg-accent flex items-center justify-center text-on-accent text-[13px] font-semibold">
                     {user?.email?.[0]?.toUpperCase() || 'U'}
                   </div>
                 )}
@@ -1092,16 +1151,16 @@ export default function BookmarkApp() {
               {showUserMenu && (
                 <>
                   <div className="fixed inset-0 z-10" onClick={() => setShowUserMenu(false)} />
-                  <div className="absolute right-4 top-14 w-56 bg-zinc-900 border border-zinc-800 rounded-lg shadow-2xl overflow-hidden z-20">
-                    <div className="px-3 py-2.5 border-b border-zinc-800">
-                      <p className="text-sm font-medium text-zinc-100 truncate">{user?.displayName || 'User'}</p>
-                      <p className="text-xs text-zinc-500 truncate">{user?.email}</p>
+                  <div className="absolute right-4 top-[68px] w-60 bg-surface border border-line rounded-lg shadow-2xl overflow-hidden z-20">
+                    <div className="px-3 py-2.5 border-b border-line">
+                      <p className="text-sm font-medium text-ink truncate">{user?.displayName || 'User'}</p>
+                      <p className="text-xs text-muted truncate">{user?.email}</p>
                     </div>
                     <div className="py-1">
                       <button
                         onClick={triggerHtmlImport}
                         disabled={isImporting}
-                        className="w-full px-3 py-2 text-left text-sm text-zinc-300 hover:bg-zinc-800 transition-colors flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+                        className="w-full px-3 py-2 text-left text-sm text-ink-2 hover:bg-raised transition-colors flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
                       >
                         <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5m0 0l5-5m-5 5V4" />
@@ -1111,22 +1170,22 @@ export default function BookmarkApp() {
                       <button
                         onClick={handleExportHtml}
                         disabled={isExporting}
-                        className="w-full px-3 py-2 text-left text-sm text-zinc-300 hover:bg-zinc-800 transition-colors flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+                        className="w-full px-3 py-2 text-left text-sm text-ink-2 hover:bg-raised transition-colors flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
                       >
                         <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5-5m0 0l5 5m-5-5v16" />
                         </svg>
                         {isExporting ? 'Generando...' : 'Exportar HTML'}
                       </button>
-                      <div className="border-t border-zinc-800 my-1" />
+                      <div className="border-t border-line my-1" />
                       <button
                         onClick={() => { signOut(auth); setShowUserMenu(false); }}
-                        className="w-full px-3 py-2 text-left text-sm text-zinc-300 hover:bg-zinc-800 transition-colors flex items-center gap-2"
+                        className="w-full px-3 py-2 text-left text-sm text-ink-2 hover:bg-raised transition-colors flex items-center gap-2"
                       >
                         <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
                         </svg>
-                        Sign Out
+                        Cerrar sesión
                       </button>
                     </div>
                   </div>
@@ -1137,18 +1196,16 @@ export default function BookmarkApp() {
         </header>
 
         {/* Content */}
-        <div className="w-full px-4 sm:px-6 lg:px-8 py-5 sm:py-6">
+        <div className="w-full max-w-[1180px] mx-auto px-4 sm:px-6 lg:px-10 py-6 sm:py-7">
           {/* Dashboard View */}
           {activeView === 'home' && (
             <>
               {/* Title & Stats */}
               <div className="flex items-center justify-between mb-5">
-                <h1 className="text-xl font-semibold text-white flex items-center gap-2">
-                  <svg className="w-5 h-5 text-blue-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
-                  </svg>
-                  Dashboard
-                </h1>
+                <div className="flex flex-col gap-1">
+                  <h1 className="font-display text-[34px] leading-tight font-semibold tracking-tight">Recientes</h1>
+                  <p className="text-muted">Lo último que guardaste y tus colecciones de un vistazo.</p>
+                </div>
               </div>
               <DashboardStats
                 totalLinks={bookmarks.length}
@@ -1160,18 +1217,18 @@ export default function BookmarkApp() {
               {/* Recent Links Section */}
               <div className="mb-8">
                 <div className="flex items-center justify-between mb-4">
-                  <h2 className="text-base font-medium text-zinc-100 flex items-center gap-2">
-                    <svg className="w-4 h-4 text-zinc-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <h2 className="text-base font-medium text-ink flex items-center gap-2">
+                    <svg className="w-4 h-4 text-muted" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
                     </svg>
-                    {searchQuery ? 'Search Results' : 'Recent Links'}
+                    {searchQuery ? 'Resultados de búsqueda' : 'Recientes'}
                   </h2>
                   {searchFiltered.length > 0 && !searchQuery && (
                     <button
                       onClick={() => setActiveView('links')}
-                      className="text-xs text-zinc-400 hover:text-zinc-200 transition-colors flex items-center gap-1"
+                      className="text-xs text-muted hover:text-ink transition-colors flex items-center gap-1"
                     >
-                      View All
+                      Ver todo
                       <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
                       </svg>
@@ -1179,11 +1236,12 @@ export default function BookmarkApp() {
                   )}
                 </div>
                 {searchFiltered.length > 0 ? (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-3 sm:gap-4">
+                  <div className="grid grid-cols-[repeat(auto-fill,minmax(min(280px,100%),1fr))] gap-5">
                     {searchFiltered.slice(0, 8).map((bookmark) => (
                       <BookmarkCard
                         key={bookmark.id}
                         bookmark={bookmark}
+                        collection={bookmark.collectionId ? collectionById.get(bookmark.collectionId) : undefined}
                         onDelete={deleteBookmark}
                         onPin={togglePin}
                         onEdit={handleOpenEdit}
@@ -1191,9 +1249,9 @@ export default function BookmarkApp() {
                     ))}
                   </div>
                 ) : (
-                  <div className="text-center py-12 border border-dashed border-zinc-800 rounded-lg">
-                    <p className="text-sm text-zinc-500 mb-1">No links yet</p>
-                    <p className="text-xs text-zinc-600">Start by adding your first bookmark</p>
+                  <div className="text-center py-12 border border-dashed border-line rounded-lg">
+                    <p className="text-sm text-ink mb-1">Todavía no hay enlaces</p>
+                    <p className="text-xs text-muted">Guarda el primero con el botón Nuevo.</p>
                   </div>
                 )}
               </div>
@@ -1206,10 +1264,10 @@ export default function BookmarkApp() {
                 return (
                   <div key={collection.id} className="mb-8">
                     <div className="flex items-center justify-between mb-4">
-                      <h2 className="text-base font-medium text-zinc-100 flex items-center gap-2">
+                      <h2 className="text-base font-medium text-ink flex items-center gap-2">
                         <div
                           className="w-2 h-2 rounded-full"
-                          style={{ backgroundColor: collection.color || '#6366f1' }}
+                          style={{ backgroundColor: collection.color || '#1E9BEF' }}
                         />
                         {collection.name}
                       </h2>
@@ -1218,19 +1276,20 @@ export default function BookmarkApp() {
                           setActiveView('collection');
                           setActiveCollection(collection.id);
                         }}
-                        className="text-xs text-zinc-400 hover:text-zinc-200 transition-colors flex items-center gap-1"
+                        className="text-xs text-muted hover:text-ink transition-colors flex items-center gap-1"
                       >
-                        View All
+                        Ver todo
                         <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
                         </svg>
                       </button>
                     </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-3 sm:gap-4">
+                    <div className="grid grid-cols-[repeat(auto-fill,minmax(min(280px,100%),1fr))] gap-5">
                       {collectionBookmarks.map((bookmark) => (
                         <BookmarkCard
                           key={bookmark.id}
                           bookmark={bookmark}
+                          collection={bookmark.collectionId ? collectionById.get(bookmark.collectionId) : undefined}
                           onDelete={deleteBookmark}
                           onPin={togglePin}
                           onEdit={handleOpenEdit}
@@ -1248,13 +1307,8 @@ export default function BookmarkApp() {
             <>
               <div className="flex flex-wrap items-start justify-between gap-4 mb-5">
                 <div>
-                  <div className="flex items-center gap-2 text-xl font-semibold text-white">
-                    <svg className="w-5 h-5 text-purple-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" />
-                    </svg>
-                    Colecciones
-                  </div>
-                  <p className="text-sm text-zinc-500">
+                  <h1 className="font-display text-[34px] leading-tight font-semibold tracking-tight">Colecciones</h1>
+                  <p className="text-sm text-muted">
                     Navega {rootCollections.length} colecciones por niveles y encuentra rapidamente sus enlaces.
                   </p>
                 </div>
@@ -1265,7 +1319,7 @@ export default function BookmarkApp() {
                       setEditingCollection(null);
                       setShowCollectionModal(true);
                     }}
-                    className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-purple-600/20 text-purple-200 border border-purple-500/40 hover:bg-purple-600/30 transition-colors"
+                    className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-accent/20 text-accent-ink border border-accent/40 hover:bg-accent/30 transition-colors"
                   >
                     <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
@@ -1276,7 +1330,7 @@ export default function BookmarkApp() {
                     type="button"
                     onClick={handleClearCollectionPath}
                     disabled={collectionPath.length === 0}
-                    className="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-zinc-800 text-zinc-300 hover:text-white hover:border-zinc-600 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                    className="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-line text-ink-2 hover:text-ink hover:border-line-strong transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
                   >
                     <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
@@ -1296,10 +1350,10 @@ export default function BookmarkApp() {
                     return (
                       <div
                         key={`${column.level}-${column.parentId || 'root'}`}
-                        className="relative flex-shrink-0 bg-[rgba(8,8,11,0.85)] border border-zinc-900/40 shadow-[0_15px_40px_rgba(0,0,0,0.35)] rounded-3xl p-4 flex flex-col"
+                        className="relative flex-shrink-0 bg-surface border border-line/40 shadow-sm rounded-3xl p-4 flex flex-col"
                         style={{ height: columnViewportHeight, maxHeight: columnViewportHeight, width: columnWidth }}
                       >
-                        <div className="text-xs uppercase tracking-[0.35em] text-zinc-500 mb-3">
+                        <div className="text-xs uppercase tracking-[0.35em] text-muted mb-3">
                           {getColumnTitle(column.level)}
                         </div>
                         <div className="flex-1 overflow-y-auto space-y-2 pr-1">
@@ -1323,26 +1377,26 @@ export default function BookmarkApp() {
                                 onClick={() => handleSelectCollection(collection.id, column.level)}
                                 className={`w-full text-left rounded-2xl border px-3 py-2.5 flex items-center gap-3 transition-all ${
                                   isSelected
-                                    ? 'border-purple-500/70 bg-purple-500/15 shadow-[0_0_20px_rgba(168,85,247,0.15)]'
-                                    : 'border-transparent bg-zinc-900/60 hover:border-zinc-700/80 hover:bg-zinc-900/80'
+                                    ? 'border-accent/70 bg-accent/15'
+                                    : 'border-transparent bg-surface/60 hover:border-line-strong/80 hover:bg-surface/80'
                                 }`}
                               >
                                 <div
                                   className="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 text-white"
-                                  style={{ backgroundColor: collection.color || '#6366f1' }}
+                                  style={{ backgroundColor: collection.color || '#1E9BEF' }}
                                 >
                                   <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" />
                                   </svg>
                                 </div>
                                 <div className="min-w-0 flex-1">
-                                  <p className="text-sm font-medium text-white truncate">{collection.name}</p>
-                                  <p className="text-xs text-zinc-500 truncate">
+                                  <p className="text-sm font-medium text-ink truncate">{collection.name}</p>
+                                  <p className="text-xs text-muted truncate">
                                     {meta.length > 0 ? meta.join(' / ') : 'Sin elementos'}
                                   </p>
                                 </div>
                                 <svg
-                                  className={`w-4 h-4 flex-shrink-0 transition-colors ${isSelected ? 'text-purple-300' : 'text-zinc-600'}`}
+                                  className={`w-4 h-4 flex-shrink-0 transition-colors ${isSelected ? 'text-accent-ink' : 'text-muted'}`}
                                   fill="none"
                                   viewBox="0 0 24 24"
                                   stroke="currentColor"
@@ -1353,7 +1407,7 @@ export default function BookmarkApp() {
                             );
                           })) : (
                             column.level === 0 ? (
-                              <div className="h-full flex items-center justify-center text-center text-xs text-zinc-500 border border-dashed border-zinc-800/60 rounded-2xl px-3 py-6">
+                              <div className="h-full flex items-center justify-center text-center text-xs text-muted border border-dashed border-line/60 rounded-2xl px-3 py-6">
                                 No hay colecciones principales todavia
                               </div>
                             ) : null
@@ -1364,7 +1418,7 @@ export default function BookmarkApp() {
                           onMouseDown={(event) => handleResizeStart(column.level, event)}
                           className="absolute top-0 right-0 w-2 h-full cursor-ew-resize flex items-center justify-center select-none"
                         >
-                          <div className="w-0.5 h-12 bg-zinc-700/60 rounded-full" />
+                          <div className="w-0.5 h-12 bg-line/60 rounded-full" />
                         </div>
                       </div>
                     );
@@ -1372,20 +1426,20 @@ export default function BookmarkApp() {
 
                   {selectedCollection && (
                     <div
-                      className="flex-shrink-0 w-85 bg-[rgba(8,8,11,0.9)] border border-zinc-900/40 shadow-[0_15px_40px_rgba(0,0,0,0.35)] rounded-3xl p-4 flex flex-col"
+                      className="flex-shrink-0 w-85 bg-surface border border-line/40 shadow-sm rounded-3xl p-4 flex flex-col"
                       style={{ height: columnViewportHeight, maxHeight: columnViewportHeight }}
                     >
                       <div className="flex items-start justify-between gap-3 mb-4">
                         <div>
-                          <p className="text-xs uppercase tracking-[0.35em] text-zinc-500">Ultimo nivel - Links</p>
-                          <p className="text-base font-semibold text-white">{selectedCollection.name}</p>
+                          <p className="text-xs uppercase tracking-[0.35em] text-muted">Ultimo nivel - Links</p>
+                          <p className="text-base font-semibold text-ink">{selectedCollection.name}</p>
                           {selectedTrail.length > 1 && (
-                            <p className="text-xs text-zinc-500 mt-1 truncate">
+                            <p className="text-xs text-muted mt-1 truncate">
                               {selectedTrail.map((c) => c.name).join(' / ')}
                             </p>
                           )}
                         </div>
-                        <span className="text-xs text-zinc-500">{selectedCollectionBookmarks.length} links</span>
+                        <span className="text-xs text-muted">{selectedCollectionBookmarks.length} links</span>
                       </div>
 
                       <div className="flex flex-wrap gap-2 mb-4">
@@ -1397,10 +1451,10 @@ export default function BookmarkApp() {
                             setPreselectedCollectionId(selectedCollection.id);
                             setShowAddModal(true);
                           }}
-                          className={`px-3 py-1.5 text-xs rounded-full border border-blue-500/30 transition-colors ${
+                          className={`px-3 py-1.5 text-xs rounded-full border border-accent/30 transition-colors ${
                             isVirtualCollection
-                              ? 'bg-blue-600/10 text-blue-400/60 cursor-not-allowed'
-                              : 'bg-blue-600/20 text-blue-300 hover:bg-blue-600/30'
+                              ? 'bg-accent/10 text-accent-ink/60 cursor-not-allowed'
+                              : 'bg-accent/20 text-accent-ink hover:bg-accent/30'
                           }`}
                         >
                           Nuevo link
@@ -1413,7 +1467,7 @@ export default function BookmarkApp() {
                                 setEditingCollection(selectedCollection);
                                 setShowCollectionModal(true);
                               }}
-                              className="px-3 py-1.5 text-xs rounded-full bg-yellow-500/20 text-yellow-200 border border-yellow-400/30 hover:bg-yellow-500/30 transition-colors"
+                              className="px-3 py-1.5 text-xs rounded-full bg-warn/20 text-warn border border-warn/30 hover:bg-warn/30 transition-colors"
                             >
                               Editar
                             </button>
@@ -1424,7 +1478,7 @@ export default function BookmarkApp() {
                                 setCollectionToDelete({ id: selectedCollection.id, name: selectedCollection.name });
                                 setShowDeleteConfirm(true);
                               }}
-                              className="px-3 py-1.5 text-xs rounded-full bg-red-500/15 text-red-300 border border-red-500/30 hover:bg-red-500/25 transition-colors"
+                              className="px-3 py-1.5 text-xs rounded-full bg-danger/15 text-danger border border-danger/30 hover:bg-danger/25 transition-colors"
                             >
                               Eliminar
                             </button>
@@ -1438,17 +1492,17 @@ export default function BookmarkApp() {
                             setActiveView('collection');
                             setActiveCollection(selectedCollection.id);
                           }}
-                          className={`px-3 py-1.5 text-xs rounded-full border border-zinc-700 transition-colors ${
+                          className={`px-3 py-1.5 text-xs rounded-full border border-line-strong transition-colors ${
                             isVirtualCollection
-                              ? 'bg-zinc-900/60 text-zinc-500 cursor-not-allowed'
-                              : 'bg-zinc-900 text-zinc-200 hover:bg-zinc-800'
+                              ? 'bg-surface/60 text-muted cursor-not-allowed'
+                              : 'bg-surface text-ink hover:bg-raised'
                           }`}
                         >
                           Ver detalle
                         </button>
                       </div>
                       {isVirtualCollection && (
-                        <p className="text-xs text-blue-300 mb-3">
+                        <p className="text-xs text-accent-ink mb-3">
                           Estos links aún no tienen colección asignada. Edita cada uno para moverlo a una carpeta.
                         </p>
                       )}
@@ -1460,13 +1514,14 @@ export default function BookmarkApp() {
                               key={bookmark.id}
                               type="button"
                               onClick={() => {
-                                if (typeof window !== 'undefined') {
-                                  window.open(bookmark.url, '_blank', 'noopener,noreferrer');
+                                const href = safeHref(bookmark.url);
+                                if (typeof window !== 'undefined' && href) {
+                                  window.open(href, '_blank', 'noopener,noreferrer');
                                 }
                               }}
-                              className="w-full flex items-center gap-3 px-3 py-2 rounded-2xl border border-transparent bg-zinc-900/60 hover:border-purple-500/40 hover:bg-zinc-900 transition-all text-left"
+                              className="w-full flex items-center gap-3 px-3 py-2 rounded-2xl border border-transparent bg-surface/60 hover:border-accent/40 hover:bg-surface transition-all text-left"
                             >
-                              <div className="w-7 h-7 rounded-xl bg-zinc-800/80 flex items-center justify-center flex-shrink-0 overflow-hidden">
+                              <div className="w-7 h-7 rounded-xl bg-raised/80 flex items-center justify-center flex-shrink-0 overflow-hidden">
                                 {bookmark.faviconUrl ? (
                                   <img
                                     src={bookmark.faviconUrl}
@@ -1476,19 +1531,19 @@ export default function BookmarkApp() {
                                       e.currentTarget.style.display = 'none';
                                       const parent = e.currentTarget.parentElement;
                                       if (parent) {
-                                        parent.innerHTML = `<svg class="w-4 h-4 text-purple-300" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l4-4a4 4 0 015.656-5.656l-1.1 1.1" /></svg>`;
+                                        parent.innerHTML = `<svg class="w-4 h-4 text-accent-ink" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l4-4a4 4 0 015.656-5.656l-1.1 1.1" /></svg>`;
                                       }
                                     }}
                                   />
                                 ) : (
-                                  <svg className="w-4 h-4 text-purple-300" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                  <svg className="w-4 h-4 text-accent-ink" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l4-4a4 4 0 015.656-5.656l-1.1 1.1" />
                                   </svg>
                                 )}
                               </div>
                               <div className="min-w-0 flex-1">
-                                <p className="text-sm font-medium text-white truncate">{bookmark.title || bookmark.url}</p>
-                                <p className="text-xs text-zinc-500 truncate">
+                                <p className="text-sm font-medium text-ink truncate">{bookmark.title || bookmark.url}</p>
+                                <p className="text-xs text-muted truncate">
                                   {(() => {
                                     try {
                                       const urlObj = new URL(bookmark.url);
@@ -1499,13 +1554,13 @@ export default function BookmarkApp() {
                                   })()}
                                 </p>
                               </div>
-                              <svg className="w-4 h-4 text-zinc-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                              <svg className="w-4 h-4 text-muted" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
                               </svg>
                             </button>
                           ))
                         ) : (
-                          <div className="text-sm text-zinc-500 text-center border border-dashed border-zinc-800/60 rounded-2xl px-3 py-6">
+                          <div className="text-sm text-muted text-center border border-dashed border-line/60 rounded-2xl px-3 py-6">
                             Esta coleccion todavia no tiene links.
                           </div>
                         )}
@@ -1514,33 +1569,37 @@ export default function BookmarkApp() {
                   )}
                 </div>
               ) : (
-                <div className="text-center py-20 border border-dashed border-zinc-800 rounded-3xl">
-                  <div className="w-12 h-12 bg-zinc-900 rounded-full flex items-center justify-center mx-auto mb-3">
-                    <svg className="w-6 h-6 text-zinc-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <div className="text-center py-20 border border-dashed border-line rounded-3xl">
+                  <div className="w-12 h-12 bg-surface rounded-full flex items-center justify-center mx-auto mb-3">
+                    <svg className="w-6 h-6 text-muted" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" />
                     </svg>
                   </div>
-                  <p className="text-sm text-zinc-500 mb-1">Aun no tienes colecciones</p>
-                  <p className="text-xs text-zinc-600">Crea una coleccion para comenzar a organizar tus links.</p>
+                  <p className="text-sm text-muted mb-1">Aun no tienes colecciones</p>
+                  <p className="text-xs text-muted">Crea una coleccion para comenzar a organizar tus links.</p>
                 </div>
               )}
             </>
           )}
 
+          {/* Stats View */}
+          {activeView === 'stats' && <StatsView bookmarks={bookmarks} />}
+
           {/* Other Views (Links, Pinned, Collection, Tag filtered) */}
-          {activeView !== 'home' && activeView !== 'collections' && (
+          {activeView !== 'home' && activeView !== 'collections' && activeView !== 'stats' && (
             <>
-              <div className="flex items-center justify-between mb-5">
-                <h1 className="text-xl font-semibold text-white">{getHeaderTitle()}</h1>
-                <span className="text-sm text-zinc-500">{filtered.length} items</span>
+              <div className="flex flex-wrap items-end justify-between gap-3 mb-6">
+                <h1 className="font-display text-[34px] leading-tight font-semibold tracking-tight">{getHeaderTitle()}</h1>
+                <span className="text-[13px] text-muted">{filtered.length} enlaces</span>
               </div>
 
               {filtered.length > 0 ? (
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-3 sm:gap-4">
+                <div className="grid grid-cols-[repeat(auto-fill,minmax(min(280px,100%),1fr))] gap-5">
                   {filtered.map((bookmark) => (
                     <BookmarkCard
                       key={bookmark.id}
                       bookmark={bookmark}
+                      collection={bookmark.collectionId ? collectionById.get(bookmark.collectionId) : undefined}
                       onDelete={deleteBookmark}
                       onPin={togglePin}
                       onEdit={handleOpenEdit}
@@ -1548,14 +1607,14 @@ export default function BookmarkApp() {
                   ))}
                 </div>
               ) : (
-                <div className="text-center py-20 border border-dashed border-zinc-800 rounded-lg">
-                  <div className="w-12 h-12 bg-zinc-900 rounded-full flex items-center justify-center mx-auto mb-3">
-                    <svg className="w-6 h-6 text-zinc-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <div className="text-center py-20 border border-dashed border-line rounded-lg">
+                  <div className="w-12 h-12 bg-surface rounded-full flex items-center justify-center mx-auto mb-3">
+                    <svg className="w-6 h-6 text-muted" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" />
                     </svg>
                   </div>
-                  <p className="text-sm text-zinc-500 mb-1">No links found</p>
-                  <p className="text-xs text-zinc-600">Try a different filter or add new links</p>
+                  <p className="text-sm text-ink mb-1">No hay enlaces aquí</p>
+                  <p className="text-xs text-muted">Prueba con otro filtro o guarda un enlace nuevo.</p>
                 </div>
               )}
             </>
@@ -1569,31 +1628,31 @@ export default function BookmarkApp() {
               className="fixed inset-0 z-20"
               onClick={() => setShowFabMenu(false)}
             />
-            <div className="fixed top-14 right-4 w-56 bg-zinc-900 border border-zinc-800 rounded-lg shadow-2xl overflow-hidden z-30">
+            <div className="fixed top-[68px] right-4 w-60 bg-surface border border-line rounded-lg shadow-2xl overflow-hidden z-30">
               <div className="py-1">
                 <button
                   onClick={() => {
                     setShowFabMenu(false);
                     setShowAddModal(true);
                   }}
-                  className="w-full px-4 py-2.5 text-left text-sm text-zinc-300 hover:bg-zinc-800 hover:text-zinc-100 transition-colors flex items-center gap-3"
+                  className="w-full px-4 py-2.5 text-left text-sm text-ink-2 hover:bg-raised hover:text-ink transition-colors flex items-center gap-3"
                 >
                   <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" />
                   </svg>
-                  New Link
+                  Nuevo enlace
                 </button>
                 <button
                   onClick={() => {
                     setShowFabMenu(false);
                     setShowCollectionModal(true);
                   }}
-                  className="w-full px-4 py-2.5 text-left text-sm text-zinc-300 hover:bg-zinc-800 hover:text-zinc-100 transition-colors flex items-center gap-3"
+                  className="w-full px-4 py-2.5 text-left text-sm text-ink-2 hover:bg-raised hover:text-ink transition-colors flex items-center gap-3"
                 >
                   <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" />
                   </svg>
-                  New Collection
+                  Nueva colección
                 </button>
               </div>
             </div>
@@ -1690,14 +1749,15 @@ export default function BookmarkApp() {
             className="fixed inset-0 bg-black/50 backdrop-blur-sm z-40 lg:hidden"
             onClick={() => setShowMobileSidebar(false)}
           />
-          <div className="fixed inset-y-0 left-0 w-64 bg-black border-r border-zinc-800/30 z-50 lg:hidden overflow-y-auto">
+          <div className="fixed inset-y-0 left-0 w-72 bg-side border-r border-line z-50 lg:hidden overflow-y-auto">
             <div className="p-4">
               {/* Close button */}
               <button
                 onClick={() => setShowMobileSidebar(false)}
-                className="absolute top-4 right-4 p-2 hover:bg-zinc-800 rounded-lg transition-colors"
+                aria-label="Cerrar menú"
+                className="absolute top-3 right-3 w-11 h-11 grid place-items-center hover:bg-raised rounded-[10px] transition-colors"
               >
-                <svg className="w-5 h-5 text-zinc-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <svg className="w-5 h-5 text-muted" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
                 </svg>
               </button>
@@ -1709,24 +1769,25 @@ export default function BookmarkApp() {
                   alt="Redde Logo"
                   className="h-8 w-auto"
                 />
-                <span className="text-xl font-bold text-zinc-100">Redde Bookmark</span>
+                <span className="font-display text-xl font-semibold tracking-tight">redde</span>
               </div>
 
               {/* Navigation */}
               <nav className="space-y-1 mb-6">
+
                 <button
                   onClick={() => {
-                    setActiveView('home');
+                    setActiveView('stats');
                     setActiveCollection(undefined);
                     setActiveTag(undefined);
                     setShowMobileSidebar(false);
                   }}
-                  className="w-full flex items-center gap-3 px-3 py-2 text-zinc-300 hover:bg-zinc-800 rounded-lg transition-colors"
+                  className="w-full flex items-center gap-3 min-h-[44px] px-3 text-ink-2 hover:bg-raised rounded-lg transition-colors"
                 >
-                  <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
+                  <svg aria-hidden="true" className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z" />
                   </svg>
-                  <span className="font-medium">Dashboard</span>
+                  <span className="font-medium">Inicio</span>
                 </button>
 
                 <button
@@ -1736,12 +1797,12 @@ export default function BookmarkApp() {
                     setActiveTag(undefined);
                     setShowMobileSidebar(false);
                   }}
-                  className="w-full flex items-center gap-3 px-3 py-2 text-zinc-300 hover:bg-zinc-800 rounded-lg transition-colors"
+                  className="w-full flex items-center gap-3 min-h-[44px] px-3 text-ink-2 hover:bg-raised rounded-lg transition-colors"
                 >
                   <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" />
                   </svg>
-                  <span className="font-medium">Links</span>
+                  <span className="font-medium">Todos los enlaces</span>
                 </button>
 
                 <button
@@ -1751,18 +1812,32 @@ export default function BookmarkApp() {
                     setActiveTag(undefined);
                     setShowMobileSidebar(false);
                   }}
-                  className="w-full flex items-center gap-3 px-3 py-2 text-zinc-300 hover:bg-zinc-800 rounded-lg transition-colors"
+                  className="w-full flex items-center gap-3 min-h-[44px] px-3 text-ink-2 hover:bg-raised rounded-lg transition-colors"
                 >
                   <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z" />
                   </svg>
-                  <span className="font-medium">Pinned</span>
+                  <span className="font-medium">Fijados</span>
+                </button>
+                <button
+                  onClick={() => {
+                    setActiveView('home');
+                    setActiveCollection(undefined);
+                    setActiveTag(undefined);
+                    setShowMobileSidebar(false);
+                  }}
+                  className="w-full flex items-center gap-3 min-h-[44px] px-3 text-ink-2 hover:bg-raised rounded-lg transition-colors"
+                >
+                  <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                  </svg>
+                  <span className="font-medium">Recientes</span>
                 </button>
               </nav>
 
               {/* Collections */}
               <div className="mb-6">
-                <div className="text-sm font-medium text-zinc-400 px-3 mb-2">Collections</div>
+                <div className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted px-3 mb-2">Colecciones</div>
                 <div className="space-y-0.5">
                   {collections.map((collection) => (
                     <button
@@ -1775,16 +1850,16 @@ export default function BookmarkApp() {
                       }}
                       className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-md transition-all ${
                         activeCollection === collection.id
-                          ? 'bg-zinc-800 text-white'
-                          : 'text-zinc-400 hover:bg-zinc-800/50 hover:text-zinc-200'
+                          ? 'bg-accent-soft text-accent-ink font-medium'
+                          : 'text-muted hover:bg-raised hover:text-ink'
                       }`}
                     >
                       <div
                         className="w-2 h-2 rounded-full flex-shrink-0"
-                        style={{ backgroundColor: collection.color || '#6366f1' }}
+                        style={{ backgroundColor: collection.color || '#1E9BEF' }}
                       />
                       <span className="text-sm truncate flex-1 text-left">{collection.name}</span>
-                      <span className="text-xs text-zinc-500 font-medium">
+                      <span className="text-xs text-muted font-medium">
                         {collectionCounts[collection.id] || 0}
                       </span>
                     </button>
@@ -1793,8 +1868,8 @@ export default function BookmarkApp() {
               </div>
 
               {/* Tags */}
-              <div>
-                <div className="text-sm font-medium text-zinc-400 px-3 mb-2">Tags</div>
+              <div className="mb-6">
+                <div className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted px-3 mb-2">Etiquetas</div>
                 <div className="space-y-0.5">
                   {tags.map((tag) => (
                     <button
@@ -1805,16 +1880,21 @@ export default function BookmarkApp() {
                       }}
                       className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-md transition-all ${
                         activeTag === tag.name
-                          ? 'bg-zinc-800 text-white'
-                          : 'text-zinc-400 hover:bg-zinc-800/50 hover:text-zinc-200'
+                          ? 'bg-accent-soft text-accent-ink font-medium'
+                          : 'text-muted hover:bg-raised hover:text-ink'
                       }`}
                     >
-                      <span className="text-cyan-500">#</span>
+                      <span className="text-accent-ink">#</span>
                       <span className="text-sm truncate flex-1 text-left">{tag.name}</span>
-                      <span className="text-xs text-zinc-500 font-medium">{tag.count}</span>
+                      <span className="text-xs text-muted font-medium">{tag.count}</span>
                     </button>
                   ))}
                 </div>
+              </div>
+
+              <div className="flex items-center justify-between gap-3 px-3">
+                <span className="text-sm text-muted">Tema</span>
+                <ThemeToggle />
               </div>
             </div>
           </div>

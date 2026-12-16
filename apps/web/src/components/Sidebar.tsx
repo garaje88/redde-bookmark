@@ -1,10 +1,16 @@
 import { useState } from 'react';
+import type { ReactElement } from 'react';
 import type { Collection } from '../types';
+
+type SidebarView = 'home' | 'links' | 'pinned' | 'collection' | 'collections' | 'stats';
 
 interface SidebarProps {
   collections: Collection[];
   tags: { name: string; count: number }[];
   collectionCounts?: Record<string, number>;
+  totalLinks?: number;
+  pinnedCount?: number;
+  activeView?: SidebarView;
   activeCollection?: string;
   activeTag?: string;
   onCollectionClick: (id: string) => void;
@@ -13,12 +19,16 @@ interface SidebarProps {
   onLinksClick: () => void;
   onPinnedClick: () => void;
   onManageCollectionsClick: () => void;
+  onStatsClick: () => void;
 }
 
 export default function Sidebar({
   collections,
   tags,
   collectionCounts = {},
+  totalLinks,
+  pinnedCount,
+  activeView,
   activeCollection,
   activeTag,
   onCollectionClick,
@@ -26,7 +36,8 @@ export default function Sidebar({
   onHomeClick,
   onLinksClick,
   onPinnedClick,
-  onManageCollectionsClick
+  onManageCollectionsClick,
+  onStatsClick
 }: SidebarProps) {
   const [collectionsOpen, setCollectionsOpen] = useState(true);
   const [tagsOpen, setTagsOpen] = useState(true);
@@ -68,44 +79,43 @@ export default function Sidebar({
     setExpandedCollections(newExpanded);
   };
 
-  const renderCollectionTree = (nodes: CollectionNode[]): JSX.Element[] => {
+  const renderCollectionTree = (nodes: CollectionNode[]): ReactElement[] => {
     return nodes.flatMap(node => {
       const hasChildren = node.children.length > 0;
       const isExpanded = expandedCollections.has(node.id);
-      const elements: JSX.Element[] = [];
+      const isActive = activeView === 'collection' && activeCollection === node.id;
+      const elements: ReactElement[] = [];
 
       elements.push(
-        <button
-          key={node.id}
-          onClick={() => onCollectionClick(node.id)}
-          className={`w-full flex items-center gap-2 px-2 py-1.5 rounded-md transition-all text-sm ${
-            activeCollection === node.id
-              ? 'bg-zinc-800/70 text-white'
-              : 'text-zinc-400 hover:bg-zinc-800/50 hover:text-zinc-200'
-          }`}
-          style={{ paddingLeft: `${node.level * 12 + 8}px` }}
-        >
-          {hasChildren && (
-            <svg
+        <div key={node.id} className="flex items-center" style={{ paddingLeft: `${node.level * 14}px` }}>
+          {hasChildren ? (
+            <button
+              type="button"
               onClick={(e) => toggleCollectionExpand(node.id, e)}
-              className={`w-3 h-3 flex-shrink-0 transition-transform ${isExpanded ? 'rotate-0' : '-rotate-90'}`}
-              fill="none"
-              viewBox="0 0 24 24"
-              stroke="currentColor"
+              aria-label={isExpanded ? `Contraer ${node.name}` : `Expandir ${node.name}`}
+              aria-expanded={isExpanded}
+              className="w-6 h-9 grid place-items-center flex-shrink-0 text-muted hover:text-ink"
             >
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-            </svg>
+              <svg aria-hidden="true" className={`w-3 h-3 transition-transform ${isExpanded ? 'rotate-0' : '-rotate-90'}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round">
+                <path d="m6 9 6 6 6-6" />
+              </svg>
+            </button>
+          ) : (
+            <span className="w-6 flex-shrink-0" />
           )}
-          {!hasChildren && <div className="w-3" />}
-          <div
-            className="w-1.5 h-1.5 rounded-full flex-shrink-0"
-            style={{ backgroundColor: node.color || '#6366f1' }}
-          />
-          <span className="truncate flex-1 text-left text-xs">{node.name}</span>
-          <span className="text-xs text-zinc-600">
-            {collectionCounts[node.id] || 0}
-          </span>
-        </button>
+          <button
+            type="button"
+            onClick={() => onCollectionClick(node.id)}
+            aria-current={isActive ? 'page' : undefined}
+            className={`flex-1 min-w-0 flex items-center gap-2.5 min-h-[36px] pl-1.5 pr-2.5 rounded-lg text-sm transition-colors ${
+              isActive ? 'bg-accent-soft text-accent-ink font-medium' : 'text-ink hover:bg-raised'
+            }`}
+          >
+            <span className="w-2 h-2 rounded-[2px] flex-shrink-0" style={{ backgroundColor: node.color || '#1E9BEF' }} />
+            <span className="truncate flex-1 text-left">{node.name}</span>
+            <span className="font-mono text-xs text-muted">{collectionCounts[node.id] || 0}</span>
+          </button>
+        </div>
       );
 
       if (hasChildren && isExpanded) {
@@ -116,196 +126,174 @@ export default function Sidebar({
     });
   };
 
+  const navItems: {
+    id: SidebarView;
+    label: string;
+    onClick: () => void;
+    count?: number;
+    icon: ReactElement;
+  }[] = [
+    {
+      id: 'stats',
+      label: 'Inicio',
+      onClick: onStatsClick,
+      icon: <path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z" />
+    },
+    {
+      id: 'links',
+      label: 'Todos los enlaces',
+      onClick: onLinksClick,
+      count: totalLinks,
+      icon: (
+        <>
+          <path d="M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1 1" />
+          <path d="M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1-1" />
+        </>
+      )
+    },
+    {
+      id: 'pinned',
+      label: 'Fijados',
+      onClick: onPinnedClick,
+      count: pinnedCount,
+      icon: <path d="M6 3h12v18l-6-4-6 4z" />
+    },
+    {
+      id: 'collections',
+      label: 'Colecciones',
+      onClick: onManageCollectionsClick,
+      icon: <path d="M3 7v10a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-6l-2-2H5a2 2 0 0 0-2 2z" />
+    },
+    {
+      id: 'home',
+      label: 'Recientes',
+      onClick: onHomeClick,
+      icon: <><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></>
+    }
+  ];
+
+  const sectionTitle = 'text-[11px] font-semibold uppercase tracking-[0.08em]';
+
   return (
-    <aside className={`${isCollapsed ? 'w-16' : 'w-52'} bg-black border-r-2 border-zinc-700/50 h-screen overflow-y-auto flex-shrink-0 hidden lg:block transition-all duration-300 sticky top-0`}>
-      <div className={`${isCollapsed ? 'p-2' : 'p-3'} h-full flex flex-col`}>
+    <aside className={`${isCollapsed ? 'w-[72px]' : 'w-[248px]'} bg-side border-r border-line h-screen overflow-y-auto flex-shrink-0 hidden lg:block transition-all duration-300 sticky top-0`}>
+      <div className={`${isCollapsed ? 'px-3' : 'px-4'} py-5 h-full flex flex-col gap-7`}>
         {/* Logo & Toggle */}
-        <div className="flex items-center justify-between px-2 mb-6 mt-1">
-          {!isCollapsed && (
-            <div className="flex items-center gap-2">
-              <img
-                src="/assets/logos/redde 2 logo.png"
-                alt="Redde Logo"
-                className="h-6 w-auto"
-              />
-              <span className="text-base font-semibold text-zinc-100">Redde</span>
-            </div>
-          )}
-          {isCollapsed && (
+        <div className={`flex items-center ${isCollapsed ? 'flex-col gap-3' : 'justify-between px-2'}`}>
+          <div className="flex items-center gap-2.5">
             <img
               src="/assets/logos/redde 2 logo.png"
-              alt="Redde Logo"
-              className="h-6 w-auto mx-auto"
+              alt="Redde"
+              className="w-8 h-8"
             />
-          )}
-          {!isCollapsed && (
-            <button
-              onClick={() => setIsCollapsed(!isCollapsed)}
-              className="p-1 hover:bg-zinc-800/50 rounded transition-colors"
-              title="Collapse sidebar"
-            >
-              <svg className="w-4 h-4 text-zinc-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 19l-7-7 7-7m8 14l-7-7 7-7" />
-              </svg>
-            </button>
-          )}
+            {!isCollapsed && <span className="font-display text-xl font-semibold tracking-tight">redde</span>}
+          </div>
+          <button
+            type="button"
+            onClick={() => setIsCollapsed(!isCollapsed)}
+            aria-label={isCollapsed ? 'Expandir barra lateral' : 'Contraer barra lateral'}
+            className="w-9 h-9 grid place-items-center rounded-lg text-muted hover:text-ink hover:bg-raised transition-colors"
+          >
+            <svg aria-hidden="true" className={`w-4 h-4 transition-transform ${isCollapsed ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+              <path d="M11 19l-7-7 7-7m8 14l-7-7 7-7" />
+            </svg>
+          </button>
         </div>
 
-        {isCollapsed && (
-          <button
-            onClick={() => setIsCollapsed(!isCollapsed)}
-            className="w-full p-2 mb-4 hover:bg-zinc-800/50 rounded transition-colors flex justify-center"
-            title="Expand sidebar"
-          >
-            <svg className="w-5 h-5 text-zinc-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 5l7 7-7 7M5 5l7 7-7 7" />
-            </svg>
-          </button>
-        )}
-
         {/* Navigation */}
-        <nav className="space-y-0.5 mb-6 pb-6 border-b border-zinc-800/50">
-          <button
-            onClick={onHomeClick}
-            className={`w-full flex items-center ${isCollapsed ? 'justify-center' : 'gap-2.5'} px-2 py-2 text-sm text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/50 rounded-md transition-colors`}
-            title={isCollapsed ? "Dashboard" : ""}
-          >
-            <svg className="w-5 h-5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
-            </svg>
-            {!isCollapsed && <span>Dashboard</span>}
-          </button>
-
-          <button
-            onClick={onLinksClick}
-            className={`w-full flex items-center ${isCollapsed ? 'justify-center' : 'gap-2.5'} px-2 py-2 text-sm text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/50 rounded-md transition-colors`}
-            title={isCollapsed ? "Links" : ""}
-          >
-            <svg className="w-5 h-5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" />
-            </svg>
-            {!isCollapsed && <span>Links</span>}
-          </button>
-
-          <button
-            onClick={onPinnedClick}
-            className={`w-full flex items-center ${isCollapsed ? 'justify-center' : 'gap-2.5'} px-2 py-2 text-sm text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/50 rounded-md transition-colors`}
-            title={isCollapsed ? "Pinned" : ""}
-          >
-            <svg className="w-5 h-5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z" />
-            </svg>
-            {!isCollapsed && <span>Pinned</span>}
-          </button>
-
-          <button
-            onClick={onManageCollectionsClick}
-            className={`w-full flex items-center ${isCollapsed ? 'justify-center' : 'gap-2.5'} px-2 py-2 text-sm text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/50 rounded-md transition-colors`}
-            title={isCollapsed ? "Manage Collections" : ""}
-          >
-            <svg className="w-5 h-5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-            </svg>
-            {!isCollapsed && <span>Collections</span>}
-          </button>
+        <nav aria-label="Principal" className="flex flex-col gap-0.5">
+          {navItems.map(item => {
+            const isActive = activeView === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={item.onClick}
+                aria-current={isActive ? 'page' : undefined}
+                title={isCollapsed ? item.label : undefined}
+                className={`w-full flex items-center ${isCollapsed ? 'justify-center' : 'gap-3'} min-h-[40px] px-2.5 rounded-lg text-sm transition-colors ${
+                  isActive
+                    ? 'bg-accent-soft text-accent-ink font-semibold'
+                    : 'text-muted font-medium hover:text-ink hover:bg-raised'
+                }`}
+              >
+                <svg aria-hidden="true" className="w-[18px] h-[18px] flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
+                  {item.icon}
+                </svg>
+                {!isCollapsed && <span className="truncate">{item.label}</span>}
+                {!isCollapsed && item.count !== undefined && (
+                  <span className="ml-auto font-mono text-xs">{item.count}</span>
+                )}
+              </button>
+            );
+          })}
         </nav>
 
         {/* Scrollable content area */}
-        <div className="flex-1 overflow-y-auto">
-        {/* Collections Section - Hidden when collapsed */}
         {!isCollapsed && (
-          <div className="mb-5">
-            <button
-              onClick={() => setCollectionsOpen(!collectionsOpen)}
-              className="w-full flex items-center justify-between px-2 py-1 text-zinc-500 hover:text-zinc-300 transition-colors mb-1"
-            >
-              <span className="text-xs font-medium uppercase tracking-wider">Collections</span>
-              <svg
-                className={`w-3 h-3 transition-transform ${collectionsOpen ? 'rotate-0' : '-rotate-90'}`}
-                fill="none"
-                viewBox="0 0 24 24"
-                stroke="currentColor"
+          <div className="flex-1 overflow-y-auto flex flex-col gap-7 -mx-1 px-1">
+            <section className="flex flex-col gap-1.5">
+              <button
+                type="button"
+                onClick={() => setCollectionsOpen(!collectionsOpen)}
+                aria-expanded={collectionsOpen}
+                className="w-full flex items-center justify-between min-h-[28px] px-2.5 text-muted hover:text-ink transition-colors"
               >
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-              </svg>
-            </button>
+                <span className={sectionTitle}>Colecciones</span>
+                <svg aria-hidden="true" className={`w-3 h-3 transition-transform ${collectionsOpen ? 'rotate-0' : '-rotate-90'}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round">
+                  <path d="m6 9 6 6 6-6" />
+                </svg>
+              </button>
+              {collectionsOpen && (
+                <div className="flex flex-col gap-0.5">
+                  {collectionTree.length > 0 ? (
+                    renderCollectionTree(collectionTree)
+                  ) : (
+                    <p className="px-2.5 text-xs text-muted">Aún no tienes colecciones.</p>
+                  )}
+                </div>
+              )}
+            </section>
 
-            {collectionsOpen && (
-              <div className="space-y-0.5">
-                {renderCollectionTree(collectionTree)}
-              </div>
+            {tags.length > 0 && (
+              <section className="flex flex-col gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setTagsOpen(!tagsOpen)}
+                  aria-expanded={tagsOpen}
+                  className="w-full flex items-center justify-between min-h-[28px] px-2.5 text-muted hover:text-ink transition-colors"
+                >
+                  <span className={sectionTitle}>Etiquetas</span>
+                  <svg aria-hidden="true" className={`w-3 h-3 transition-transform ${tagsOpen ? 'rotate-0' : '-rotate-90'}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round">
+                    <path d="m6 9 6 6 6-6" />
+                  </svg>
+                </button>
+                {tagsOpen && (
+                  <div className="flex flex-wrap gap-1.5 px-1.5">
+                    {tags.map((tag) => {
+                      const isActive = activeTag === tag.name;
+                      return (
+                        <button
+                          key={tag.name}
+                          type="button"
+                          onClick={() => onTagClick(tag.name)}
+                          aria-pressed={isActive}
+                          title={`${tag.count} enlaces`}
+                          className={`inline-flex items-center min-h-[28px] px-2.5 rounded-full font-mono text-xs transition-colors ${
+                            isActive
+                              ? 'bg-accent-soft text-accent-ink font-medium'
+                              : 'border border-line text-muted hover:text-ink hover:border-line-strong'
+                          }`}
+                        >
+                          #{tag.name}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </section>
             )}
           </div>
         )}
-
-        {/* Tags Section - Hidden when collapsed */}
-        {!isCollapsed && (
-          <div>
-            <button
-              onClick={() => setTagsOpen(!tagsOpen)}
-              className="w-full flex items-center justify-between px-2 py-1 text-zinc-500 hover:text-zinc-300 transition-colors mb-1"
-            >
-              <span className="text-xs font-medium uppercase tracking-wider">Tags</span>
-              <svg
-                className={`w-3 h-3 transition-transform ${tagsOpen ? 'rotate-0' : '-rotate-90'}`}
-                fill="none"
-                viewBox="0 0 24 24"
-                stroke="currentColor"
-              >
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-              </svg>
-            </button>
-
-            {tagsOpen && (
-              <div className="space-y-0.5">
-                {tags.map((tag) => (
-                  <button
-                    key={tag.name}
-                    onClick={() => onTagClick(tag.name)}
-                    className={`w-full flex items-center gap-2 px-2 py-1.5 rounded-md transition-all text-sm ${
-                      activeTag === tag.name
-                        ? 'bg-zinc-800/70 text-white'
-                        : 'text-zinc-400 hover:bg-zinc-800/50 hover:text-zinc-200'
-                    }`}
-                  >
-                    <span className="text-cyan-500 text-xs">#</span>
-                    <span className="truncate flex-1 text-left text-xs">{tag.name}</span>
-                    <span className="text-xs text-zinc-600">{tag.count}</span>
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* Collapsed mode - Show collection and tag icons */}
-        {isCollapsed && collections.length > 0 && (
-          <div className="mt-4 pt-4 border-t border-zinc-800/30">
-            <button
-              className="w-full p-2 mb-2 hover:bg-zinc-800/50 rounded transition-colors flex justify-center"
-              title={`${collections.length} Collections`}
-            >
-              <svg className="w-5 h-5 text-purple-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" />
-              </svg>
-            </button>
-          </div>
-        )}
-
-        {isCollapsed && tags.length > 0 && (
-          <div>
-            <button
-              className="w-full p-2 hover:bg-zinc-800/50 rounded transition-colors flex justify-center"
-              title={`${tags.length} Tags`}
-            >
-              <svg className="w-5 h-5 text-cyan-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z" />
-              </svg>
-            </button>
-          </div>
-        )}
-        </div>
       </div>
     </aside>
   );

@@ -2,6 +2,8 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     function isOwner(uid) { return request.auth != null && request.auth.uid == uid; }
+    // Solo URLs http(s): bloquea javascript:, data:, etc. (RE2, coincidencia completa)
+    function isHttpUrl(url) { return url is string && url.size() <= 2048 && url.matches('(?i)https?://.+'); }
 
     match /users/{uid} {
       allow read, update: if isOwner(uid);
@@ -12,11 +14,14 @@ service cloud.firestore {
       }
 
       match /bookmarks/{bookmarkId} {
-        allow read, write: if isOwner(uid);
+        // Las reglas se combinan con OR: no usar `write` aquí o anularía las restricciones de create
+        allow read, delete: if isOwner(uid);
         allow create: if isOwner(uid) &&
           request.resource.data.owner == uid &&
-          request.resource.data.url is string &&
+          isHttpUrl(request.resource.data.url) &&
           request.resource.data.createdAt == request.time;
+        allow update: if isOwner(uid) &&
+          isHttpUrl(request.resource.data.url);
       }
 
       match /imports/{importId} {

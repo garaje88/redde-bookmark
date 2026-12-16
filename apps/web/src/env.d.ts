@@ -6,5 +6,6 @@ interface ImportMetaEnv {
   readonly PUBLIC_FB_PROJECT_ID: string;
   readonly PUBLIC_FB_STORAGE_BUCKET: string;
   readonly PUBLIC_FB_APP_ID: string;
+  readonly PUBLIC_USE_EMULATORS?: string;
 }
 interface ImportMeta { env: ImportMetaEnv }

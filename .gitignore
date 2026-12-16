@@ -5,6 +5,13 @@ dist
 .build
 # Env
 .env
+.env.*
+!.env.example
+
+# Credenciales
+*.pem
+*.key
+*service-account*.json
 
 # Logs
 npm-debug.log*
@@ -23,3 +30,9 @@ DEPLOYMENT.md
 AGENTS.md
 
 /apps/web/public/capture_251109_172937.png
+
+# Firebase emulators
+firebase-debug.log
+firestore-debug.log
+ui-debug.log
+storage-debug.log
