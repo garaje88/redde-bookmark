@@ -238,7 +238,7 @@ export default function StatsView({ bookmarks }: StatsViewProps) {
     <div className="flex flex-col gap-7">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex flex-col gap-1">
-          <h1 className="font-display text-[34px] leading-tight font-semibold tracking-tight">Estadísticas</h1>
+          <h1 className="font-display text-[34px] leading-tight font-semibold tracking-tight">Inicio</h1>
           <p className="text-muted">Cuántos enlaces guardas cada mes y cómo se agrupan por etiqueta.</p>
         </div>
         <div className="flex flex-wrap items-center gap-2.5">

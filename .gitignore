@@ -30,3 +30,9 @@ DEPLOYMENT.md
 AGENTS.md
 
 /apps/web/public/capture_251109_172937.png
+
+# Firebase emulators
+firebase-debug.log
+firestore-debug.log
+ui-debug.log
+storage-debug.log

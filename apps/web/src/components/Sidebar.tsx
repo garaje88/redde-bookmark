@@ -134,9 +134,9 @@ export default function Sidebar({
     icon: ReactElement;
   }[] = [
     {
-      id: 'home',
+      id: 'stats',
       label: 'Inicio',
-      onClick: onHomeClick,
+      onClick: onStatsClick,
       icon: <path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z" />
     },
     {
@@ -165,10 +165,10 @@ export default function Sidebar({
       icon: <path d="M3 7v10a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-6l-2-2H5a2 2 0 0 0-2 2z" />
     },
     {
-      id: 'stats',
-      label: 'Estadísticas',
-      onClick: onStatsClick,
-      icon: <path d="M4 20V10M10 20V4M16 20v-7M22 20H2" />
+      id: 'home',
+      label: 'Recientes',
+      onClick: onHomeClick,
+      icon: <><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></>
     }
   ];
 
